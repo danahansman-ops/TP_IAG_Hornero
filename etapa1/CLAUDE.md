@@ -1,0 +1,85 @@
+# Etapa 1: Marketing de Hornero
+
+Contexto para quien trabaje en esta carpeta (personas o asistentes de código como Claude Code).
+
+## Qué es
+
+TP de Aplicaciones de IA Generativa. Hornero es un e-commerce argentino de hogar y electro. La etapa 1
+automatiza el proceso de Marketing: a partir de un pedido en lenguaje natural, el sistema arma una pieza
+de comunicación (post de Instagram o LinkedIn, email, WhatsApp o push) que cumple la guía de marca, y
+sugiere en una línea qué imagen podría acompañarla. Se evalúa solo el texto de la pieza.
+
+La consigna completa está en `../Consigna_TP.pdf`. En el código y en los textos se habla de "lo que nos
+pidió Hornero", no de "la consigna", y no se mencionan las clases.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `main.py` | App de Streamlit. Solo conoce `responder(pregunta)`: no tocarla salvo para agregar cosas a la interfaz. |
+| `agentes.py` | Los tres agentes, los controles por código, el `StateGraph` y `responder`. |
+| `tools.py` | Las dos `@tool` del historial (`leer_historial`, `guardar_pieza`) y funciones de datos que usa el código. |
+| `rag.py` | RAG genérico sobre un PDF: pdfplumber, chunks por sección, embeddings y FAISS guardado en disco. |
+| `evaluar.py` | Corre las consultas de prueba varias veces y guarda cada corrida en `evaluacion_etapa1.csv`. |
+| `datos/etapa1/` | `guia_de_marca.pdf` y `contenidos_aprobados.csv` (el historial de piezas). |
+| `indices/` | El índice FAISS de la guía (`guia_marca.faiss` + `guia_marca_chunks.json`). Está subido al repo. |
+| `notebooks/` | Un `.ipynb` por archivo, con el mismo código explicado función por función. |
+| `ejemplo_mcp.py` | Ejemplo de MCP de la plantilla; la etapa 1 no lo usa. |
+
+## Cómo correrlo
+
+```bash
+cd etapa1
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+# .env con GROQ_API_KEY=... (ver ../.env.example); nunca se sube al repo
+streamlit run main.py
+python evaluar.py                     # las 4 consultas de prueba, 3 corridas cada una
+python evaluar.py --consultas 3       # una sola consulta
+python evaluar.py --consultas fuera   # el caso fuera de alcance: "funcionó" = lo rechazó
+```
+
+## Arquitectura
+
+Pipeline secuencial con `StateGraph` de LangGraph: estratega → redactor → revisor → guardar.
+
+- **Estratega** (LLM + tool `leer_historial`): decide si el pedido está en alcance y arma el brief
+  (canal, segmento, situación, objetivo, datos del pedido, ya comunicado, ángulo, tono). Si está fuera
+  de alcance o el canal no existe, el flujo termina.
+- **Redactor** (LLM, sin tools): escribe TITULO, TEXTO e IMAGEN SUGERIDA. El código le pasa el brief sin
+  lo ya comunicado, las secciones de la guía que trae el RAG, la fila de su canal de la tabla de la guía
+  y ejemplos del canal que el segmento no recibió.
+- **Controles por código** (dentro de `nodo_revisor`, antes del LLM): datos inventados, beneficios,
+  vigencias, contactos, links, características, tuteo, términos del brief, límites del canal y copia
+  (similitud ≥ 0.85). Si fallan, la pieza vuelve al redactor sin llamar al revisor.
+- **Revisor** (LLM, sin tools): recibe la guía completa, la pieza y los controles; devuelve el checklist
+  de 8 puntos y el veredicto. Solo se aprueba si el veredicto es exactamente `APROBADA` y ningún punto
+  falla o falta.
+- **Guardar** (código): llama a `guardar_pieza` solo con piezas aprobadas.
+
+Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
+`paraphrase-multilingual-MiniLM-L12-v2`. `MAX_BORRADORES = 2`.
+
+## Reglas que no hay que romper
+
+- **Contrato con `main.py`:** `responder(pregunta)` devuelve `{"respuesta": str, "detalle": [{"titulo", "contenido"}]}`.
+- **No inventar datos:** lo que el pedido no trae va como marcador para que lo complete Marketing:
+  `[X%]`, `[DD/MM]`, `[CONTACTO]`, `[LINK]`, `[ACCIÓN DE MEJORA]`. Los controles aceptan el marcador y
+  rechazan un valor inventado.
+- **Español rioplatense con voseo** en las piezas ("abrí la app", "tenés"); el tuteo se rechaza.
+- **El código decide qué recibe cada agente:** el revisor no ve el historial ni el brief; el redactor no
+  ve lo ya comunicado.
+- **`contenidos_aprobados.csv` es un entregable:** las 8 filas originales más una pieza por consulta de
+  prueba. Mismas columnas: `fecha, canal, segmento, titulo, texto`.
+
+## Cuidados al cambiar cosas
+
+- `evaluar.py` restaura `contenidos_aprobados.csv` después de cada corrida, pero **sobrescribe**
+  `evaluacion_etapa1.csv` con las consultas que se corran. Si se corre una sola, guardar antes las otras.
+- Si se cambia la forma de partir el PDF en `rag.py`, subir `VERSION_CHUNKING`: el índice se rearma
+  solo (también si el PDF es más nuevo que el índice).
+- Los notebooks copian el código de los `.py`: si se cambia una función, actualizar su celda.
+- Las etiquetas de las aristas condicionales del grafo son las claves que devuelven
+  `despues_del_estratega` y `despues_del_revisor`; se ven en el dibujo del grafo.
+- Groq gratuito: 200.000 tokens por día por key (unos 16 pedidos) y límite por minuto; con
+  `max_retries=5` el cliente espera y reintenta, por eso los tiempos varían.
