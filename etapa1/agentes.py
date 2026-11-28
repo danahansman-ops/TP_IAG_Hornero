@@ -948,13 +948,15 @@ def nodo_guardar(estado: EstadoMarketing) -> dict:
 # --------------------------------------------------------------------------
 
 def despues_del_estratega(estado: EstadoMarketing) -> str:
-    return "fin" if estado.get("fuera_de_alcance") or estado.get("sin_canal") else "redactor"
+    if estado.get("fuera_de_alcance") or estado.get("sin_canal"):
+        return "fuera de alcance o sin canal"
+    return "pedido de Marketing"
 
 
 def despues_del_revisor(estado: EstadoMarketing) -> str:
     if estado["aprobada"] or estado["borradores"] >= MAX_BORRADORES:
-        return "guardar"
-    return "redactor"   # vuelve a escribir con las observaciones
+        return "aprobada o sin más borradores"
+    return "rechazada: corregir"   # vuelve a escribir con las observaciones
 
 
 grafo = StateGraph(EstadoMarketing)
@@ -963,9 +965,12 @@ grafo.add_node("redactor", nodo_redactor)
 grafo.add_node("revisor", nodo_revisor)
 grafo.add_node("guardar", nodo_guardar)
 grafo.add_edge(START, "estratega")
-grafo.add_conditional_edges("estratega", despues_del_estratega, {"redactor": "redactor", "fin": END})
+# Las claves de los diccionarios son las etiquetas que se ven en las flechas del grafo dibujado
+grafo.add_conditional_edges("estratega", despues_del_estratega,
+                            {"pedido de Marketing": "redactor", "fuera de alcance o sin canal": END})
 grafo.add_edge("redactor", "revisor")
-grafo.add_conditional_edges("revisor", despues_del_revisor, {"redactor": "redactor", "guardar": "guardar"})
+grafo.add_conditional_edges("revisor", despues_del_revisor,
+                            {"rechazada: corregir": "redactor", "aprobada o sin más borradores": "guardar"})
 grafo.add_edge("guardar", END)
 flujo_marketing = grafo.compile()
 
