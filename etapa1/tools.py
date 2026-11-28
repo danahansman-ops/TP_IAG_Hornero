@@ -177,11 +177,13 @@ def pieza_mas_parecida(texto: str) -> dict:
 # --------------------------------------------------------------------------
 
 @tool
-def leer_historial(segmento: Literal["Nuevos", "Recurrentes", "Premium", "Todos"], cantidad: int = 6) -> str:
+def leer_historial(segmento: Literal["Nuevos", "Recurrentes", "Premium", "Todos"], cantidad: int = 8) -> str:
     """Devuelve las piezas que Marketing ya le mandó a un segmento por CUALQUIER canal (las más
     recientes primero), para no repetir mensajes. Incluye las piezas enviadas a 'Todos', porque
     también le llegaron a ese segmento. No filtra por canal a propósito: un mensaje que el
-    segmento ya recibió por email tampoco conviene repetirlo en un push."""
+    segmento ya recibió por email tampoco conviene repetirlo en un push.
+    Por defecto trae 8: alcanza para el historial completo de cada segmento y deja afuera lo más
+    viejo cuando el historial crece (lo que devuelve una tool entra entero en el contexto del LLM)."""
     df = _leer_contenidos()
     if segmento == "Todos":
         filtro = pd.Series(True, index=df.index)

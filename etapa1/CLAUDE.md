@@ -79,6 +79,9 @@ Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
 - Si se cambia la forma de partir el PDF en `rag.py`, subir `VERSION_CHUNKING`: el índice se rearma
   solo (también si el PDF es más nuevo que el índice).
 - Los notebooks copian el código de los `.py`: si se cambia una función, actualizar su celda.
+- El RAG del redactor usa búsquedas armadas por el código, no el pedido tal cual. Se probó sumar el
+  pedido como búsqueda (como un RAG clásico) y la consulta 1 bajó de 3/3 a 0/3: trae secciones que
+  no corresponden (en el push de aires, la de recuperación de clientes).
 - Las etiquetas de las aristas condicionales del grafo son las claves que devuelven
   `despues_del_estratega` y `despues_del_revisor`; se ven en el dibujo del grafo.
 - Groq gratuito: 200.000 tokens por día por key (unos 16 pedidos) y límite por minuto; con
