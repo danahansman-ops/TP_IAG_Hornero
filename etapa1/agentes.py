@@ -86,9 +86,8 @@ llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=MODELO, temperature=0.0,
 
 # Ciclo de corrección: si el revisor rechaza, el redactor reescribe con las observaciones.
 # Es lo que hace un equipo de Marketing real (escribe → revisa → corrige) y evita descartar una
-# pieza por un detalle corregible. Con 2 borradores el push (límites de 40/90 caracteres) y
-# WhatsApp quedaban rechazados seguido; con 3 alcanzan. Más vueltas suman tiempo y llamadas a Groq.
-MAX_BORRADORES = 3        # 1 borrador + 2 correcciones como máximo (cada vuelta suma 2 llamadas al LLM)
+# pieza por un detalle corregible. Más vueltas suman tiempo y llamadas a Groq.
+MAX_BORRADORES = 2        # 1 borrador + 1 corrección como máximo (cada vuelta suma 2 llamadas al LLM)
 # True: guarda toda pieza aprobada, porque la consigna pide entregar el CSV con las piezas de
 # TODAS las consultas de prueba. Un pedido que dice explícitamente "no lo guardes" gana igual.
 # False: guarda solo si el pedido lo pide ("guardalo").
@@ -337,7 +336,7 @@ def limites_del_canal(canal: str) -> dict:
 
 def fallas_de_limites(texto: str, canal: str) -> list[str]:
     """Compara las medidas de la pieza con los límites del canal y dice cuánto sobra: "recortá al
-    menos 9" le sirve al redactor más que "excede el límite" (WhatsApp fallaba 3 borradores así)."""
+    menos 9" le sirve al redactor más que "excede el límite" (WhatsApp fallaba todos los borradores así)."""
     lim, fallas = limites_del_canal(canal), []
     def linea(rotulo):
         m = re.search(rf"^\s*{rotulo}\s*:\s*([^\n]*)", texto, flags=re.IGNORECASE | re.MULTILINE)
@@ -377,7 +376,7 @@ def fallas_de_limites(texto: str, canal: str) -> list[str]:
 
 # Legales escritos completos ("Válido del DD/MM...", "No acumulable..."). La guía (sección 6) los
 # pide así en email e Instagram, pero en WhatsApp van como link a "Bases y condiciones": escritos
-# completos, el mensaje no entra en los 300 caracteres (WhatsApp fallaba 3 borradores por eso).
+# completos, el mensaje no entra en los 300 caracteres (WhatsApp fallaba todos los borradores por eso).
 LEGAL_LARGO = re.compile(r"no\s+acumulable|agotar\s+stock|v[aá]lido\s+del\b", flags=re.IGNORECASE)
 
 
