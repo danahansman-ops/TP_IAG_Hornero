@@ -792,9 +792,15 @@ def nodo_estratega(estado: EstadoMarketing) -> dict:
 def nodo_redactor(estado: EstadoMarketing) -> dict:
     canal, segmento = estado["canal"], estado["segmento"]
     # RAG: el código decide qué secciones de la guía necesita el redactor
-    guia = buscar_en_guia(["voz y tono", f"reglas por canal {canal}", f"cómo hablarle al segmento {segmento}",
+    # Las consultas nombran lo que dice cada sección. Con "reglas por canal X" la sección 4 (casi toda
+    # una tabla) no llegaba en WhatsApp, Push ni Email, y con "cómo hablarle al segmento X" la
+    # sección 7 solo llegaba para Premium
+    recuperacion = "recuperaci" in campos_del_brief(estado["brief"]).get("SITUACION", "").lower()
+    guia = buscar_en_guia(["voz y tono", f"largo máximo, emojis, hashtags y llamado a la acción en {canal}",
+                           f"segmentos de clientes: cómo hablarle a {segmento}",
                            "palabras y frases prohibidas", "promociones y legales obligatorios",
-                           "plazos de entrega"])
+                           "plazos de entrega"]
+                          + (["recuperación de clientes que tuvieron un problema"] if recuperacion else []))
     # Ejemplos del canal que este segmento NO recibió (o solo el esqueleto del formato), para
     # que el redactor no copie un mensaje que el segmento ya tiene
     ejemplos = ejemplos_de_canal(canal, segmento, excluir_textos=estado.get("textos_copiados"),
@@ -809,7 +815,7 @@ def nodo_redactor(estado: EstadoMarketing) -> dict:
         entrada += f"\n\nREGLAS DEL CANAL {canal.upper()} (fila de la tabla de la guía): {fila}"
     if canal in NOTAS_DEL_CANAL:
         entrada += f"\n{NOTAS_DEL_CANAL[canal]}"
-    if "recuperaci" in campos_del_brief(estado["brief"]).get("SITUACION", "").lower():
+    if recuperacion:
         entrada += f"\n\n{NOTA_RECUPERACION}"
     rotulos = rotulos_del_canal(canal)
     if rotulos:   # sale del historial: todas las piezas del canal usan estas líneas
