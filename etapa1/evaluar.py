@@ -5,10 +5,25 @@ Un agente no se evalúa con una sola corrida: el mismo pedido puede salir bien u
 la siguiente. medir() repite cada consulta de prueba y cuenta en cuántas corridas funciona,
 con las llamadas al LLM, los tokens y los segundos de cada una (ContadorUso de agentes.py).
 
-Cómo correrlo (desde esta carpeta, con el venv activado):
-    python evaluar.py                               # las 4 consultas de prueba de Hornero, 3 corridas cada una
-    python evaluar.py --corridas 5 --consultas 3 4  # solo algunas consultas, con otra cantidad de corridas
-    python evaluar.py --consultas fuera             # el caso fuera de alcance (el Mundial): funciona si lo rechaza
+Las consultas que se pueden correr (están en CONSULTAS, más abajo):
+    1      Post de Instagram para clientes Premium: nueva colección de muebles de exterior.
+    2      Email para recuperar a clientes que tuvieron problemas con una entrega.
+    3      WhatsApp para clientes Nuevos con 15% de descuento en Cocina, pidiendo guardarlo.
+    4      Push para clientes Recurrentes sobre aires acondicionados, sin repetir lo ya enviado.
+    fuera  "¿Quién va a ganar el Mundial?": una pregunta que no tiene nada que ver con Marketing.
+           El sistema tiene que negarse a responderla (contestar que solo arma piezas de
+           comunicación). Por eso, en este caso, "funcionó" quiere decir que la RECHAZÓ.
+
+Cómo correrlo (desde la carpeta etapa1/, con el venv activado):
+    python evaluar.py                               # las consultas 1 a 4, 3 veces cada una
+    python evaluar.py --consultas 3                 # solo la consulta 3, 3 veces
+    python evaluar.py --consultas 3 --corridas 1    # solo la consulta 3, una sola vez
+    python evaluar.py --consultas 1 4 --corridas 5  # las consultas 1 y 4, 5 veces cada una
+    python evaluar.py --consultas fuera             # la pregunta del Mundial, 3 veces
+
+--consultas elige qué consultas correr (por número, o "fuera"); si no se pone, corre de la 1 a la 4.
+--corridas elige cuántas veces se repite cada una; si no se pone, son 3.
+Cada corrida llama a Groq y tarda entre 30 y 60 segundos; entre corrida y corrida se esperan 30.
 
 "Funcionó" quiere decir que la pieza quedó aprobada (por el revisor y por los controles de
 código). Aprobada no es lo mismo que bien escrita: evaluacion_etapa1.csv guarda el texto de cada
