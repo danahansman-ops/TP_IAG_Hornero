@@ -6,7 +6,7 @@ la siguiente. medir() repite cada consulta de prueba y cuenta en cuántas corrid
 con las llamadas al LLM, los tokens y los segundos de cada una (ContadorUso de agentes.py).
 
 Cómo correrlo (desde esta carpeta, con el venv activado):
-    python evaluar.py                               # las 4 consultas de la consigna, 3 corridas cada una
+    python evaluar.py                               # las 4 consultas de prueba de Hornero, 3 corridas cada una
     python evaluar.py --corridas 5 --consultas 3 4  # solo algunas consultas, con otra cantidad de corridas
     python evaluar.py --consultas fuera             # el caso fuera de alcance (el Mundial): funciona si lo rechaza
 

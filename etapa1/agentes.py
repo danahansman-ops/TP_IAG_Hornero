@@ -88,7 +88,7 @@ llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=MODELO, temperature=0.0,
 # Es lo que hace un equipo de Marketing real (escribe → revisa → corrige) y evita descartar una
 # pieza por un detalle corregible. Más vueltas suman tiempo y llamadas a Groq.
 MAX_BORRADORES = 2        # 1 borrador + 1 corrección como máximo (cada vuelta suma 2 llamadas al LLM)
-# True: guarda toda pieza aprobada, porque la consigna pide entregar el CSV con las piezas de
+# True: guarda toda pieza aprobada, porque Hornero nos pidió entregar el CSV con las piezas de
 # TODAS las consultas de prueba. Un pedido que dice explícitamente "no lo guardes" gana igual.
 # False: guarda solo si el pedido lo pide ("guardalo").
 GUARDAR_SIEMPRE = True
