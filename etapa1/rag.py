@@ -1,5 +1,5 @@
 """
-rag.py: RAG sobre un PDF con embeddings + FAISS (Clase 1), con el índice guardado en disco.
+rag.py: RAG sobre un PDF con embeddings + FAISS, con el índice guardado en disco.
 
 Es genérico a propósito: en la etapa 1 lo usamos para la guía de marca y en la etapa 2
 lo reutilizamos tal cual para el manual de RRHH.
@@ -13,7 +13,7 @@ Cómo se parte el documento:
 - Si el PDF tiene secciones numeradas ("3. Palabras y frases prohibidas"), cada sección es un
   chunk. Así una búsqueda trae la regla completa y no media sección cortada.
 - Las secciones muy largas se subdividen, repitiendo el título de la sección en cada parte.
-- Si el PDF no tiene secciones numeradas, se usa la ventana con solapamiento de la Clase 1.
+- Si el PDF no tiene secciones numeradas, se usa una ventana de caracteres con solapamiento.
 
 Cómo funciona el cache:
 - La primera vez lee el PDF, lo parte en chunks, calcula los embeddings y guarda dos archivos:
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import pdfplumber
 
-# Mismo modelo que en la Clase 1: multilingüe, liviano, vectores de 384 dimensiones
+# Modelo multilingüe, liviano, vectores de 384 dimensiones
 MODELO_EMBEDDINGS = "paraphrase-multilingual-MiniLM-L12-v2"
 # Si cambian la forma de partir el texto, suban este número: el índice se rearma solo
 VERSION_CHUNKING = 3
@@ -84,7 +84,7 @@ def leer_pdf(ruta_pdf: Path) -> str:
 
 
 def dividir_en_chunks(texto: str, tam_chunk: int = 600, solapamiento: int = 100) -> list[str]:
-    """Ventana de caracteres con solapamiento (Clase 1), cortando en saltos de línea."""
+    """Ventana de caracteres con solapamiento, cortando en saltos de línea."""
     chunks, inicio = [], 0
     while inicio < len(texto):
         fin = min(inicio + tam_chunk, len(texto))

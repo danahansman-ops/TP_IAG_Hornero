@@ -11,7 +11,7 @@ langchain
 langchain-groq
 langgraph
 
-# Agente SQL (SQLDatabaseToolkit, Clase 4)
+# Agente SQL (SQLDatabaseToolkit)
 langchain-community
 sqlalchemy
 

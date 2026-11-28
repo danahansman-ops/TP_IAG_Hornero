@@ -9,7 +9,7 @@ cada agente y para controlar la pieza: buscar_en_guia y guia_completa (RAG sobre
 guia_de_marca.pdf, índice FAISS guardado en disco), ejemplos_de_canal, canales_disponibles,
 normalizar_canal, pieza_mas_parecida y dominios_del_historial.
 
-Recordatorios (Clase 4):
+Criterios para las tools:
 - El docstring de cada tool es lo que el LLM lee para decidir cuándo usarla.
 - Que cada tool reciba al menos un parámetro.
 - Lo que devuelve una tool entra entero en el contexto del LLM: devolvemos resúmenes, no tablas enteras.
@@ -159,7 +159,7 @@ def dominios_del_historial() -> set[str]:
 
 
 def pieza_mas_parecida(texto: str) -> dict:
-    """Similitud coseno (embeddings de la Clase 1, el mismo modelo del RAG) entre la pieza nueva
+    """Similitud coseno (con el mismo modelo de embeddings del RAG) entre la pieza nueva
     y cada pieza del historial. Devuelve la más parecida: similitud, titulo, fecha, segmento, texto."""
     df = _leer_contenidos()
     if df.empty:
