@@ -1,47 +1,52 @@
 Consulta,Corrida,Funcionó,Borradores,Llamadas al LLM,Tokens,Segundos,Canal,Segmento,Título,Texto,Observaciones
-1,1,True,1,5,11824,30.2,Instagram,Premium,Lanzamiento: Muebles de exterior Premium,"Descubrí la nueva colección de muebles de exterior pensada solo para vos, cliente Premium. Diseñados para transformar cualquier patio o terraza en un espacio de lujo y confort. Elegí el estilo que más te inspire y llevá tu hogar al aire libre con la calidad que esperás. Link en la bio. #HorneroEnCasa #MueblesExteriores #Premium #DiseñoExterior #EstiloDeVida",
-1,2,True,1,5,11844,47.9,Instagram,Premium,Lanzamiento: Muebles de exterior Premium,"Descubrí la nueva colección de muebles de exterior pensada solo para vos, cliente Premium. Diseñados para que tu patio, terraza o jardín sea un espacio de lujo y confort. Sé el primero en elegirlos y dale a tu hogar el toque que merece. Link en la bio. #HorneroEnCasa #MueblesExteriores #Premium #DiseñoExterior #EstiloDeVida",
-1,3,True,1,5,11820,59.2,Instagram,Premium,Lanzamiento: Muebles de exterior Premium,"Descubrí la nueva colección de muebles de exterior pensada solo para vos, cliente Premium. Diseñados para transformar cualquier patio o terraza en un espacio de lujo y confort. Elegí el estilo que más te inspire y llevá tu hogar al aire libre con la calidad que esperás. Link en la bio. #HorneroEnCasa #MueblesExteriores #Premium #DiseñoExterior #EstiloDeVida",
-2,1,True,1,4,10387,9.8,Email,Recurrentes,Recuperación entrega con problema,"Asunto: 🚚 Sabemos que tu entrega tuvo problemas  
+1,1,True,2,5,12063,39.8,Instagram,Premium,Lanzamiento exclusivo Premium,"La nueva colección de muebles de exterior ya está en Hornero. Pensada para tus espacios al aire libre, con diseños que marcan la diferencia. Solo para clientes Premium, podés elegir antes que el resto. Encontralo en la app. #HorneroEnCasa #MueblesExteriores #Premium",
+1,2,True,1,5,11545,54.9,Instagram,Premium,Lanzamiento Premium: Muebles de Exterior,"Descubrí la nueva colección de muebles de exterior, pensada solo para clientes Premium. Cada pieza combina estilo y funcionalidad para que tu patio sea el lugar favorito del verano. ✨  
+Link en la bio  
+#HorneroEnCasa #MueblesExteriores #PremiumLifestyle",
+1,3,True,2,5,12069,41.2,Instagram,Premium,Lanzamiento: Muebles de exterior Premium,"Descubrí la nueva colección de muebles de exterior, pensada para que tu patio sea el lugar favorito de la casa. Diseños elegantes y funcionalidad que invita a compartir momentos al aire libre. Encontralo en la app. #HorneroEnCasa #MueblesExteriores #DiseñoPremium #VidaAlAireLibre",
+2,1,True,1,5,12935,43.0,Email,Recurrentes,Recuperación: entrega con problemas,"Asunto: 🚚 Tu pedido tuvo un problema  
 Hola, {nombre}:  
-Sabemos que tu experiencia no fue la que esperabas. Para que no vuelva a pasar, estamos [ACCIÓN DE MEJORA].  
+Sabemos que tu experiencia no fue la que esperabas.  
+Para que no vuelva a pasar, estamos [ACCIÓN DE MEJORA].  
 Te dejamos un cupón de [X%] para tu próxima compra.  
 Si necesitás ayuda, escribinos a [CONTACTO].  
 [Botón: Usá tu cupón]  
 [Legal: Válido del DD/MM al DD/MM o hasta agotar stock. No acumulable con otras promociones.]",
-2,2,True,1,4,10558,28.3,Email,Recurrentes,Recuperación entrega,"Asunto: 🚚 Sabemos que tu entrega tuvo problemas
-
-Hola, {nombre}:
-
-Sabemos que tu experiencia no fue la que esperabas. Para que no vuelva a pasar, estamos [ACCIÓN DE MEJORA] y asignamos un transportista de confianza para tu próxima compra. Te dejamos un cupón de [X%] para usar en tu próxima compra.  
-
-[Botón: Usá tu cupón]
-
-Si necesitás ayuda, escribinos a [CONTACTO].
-
-[Legal: Válido del DD/MM al DD/MM o hasta agotar stock. No acumulable con otras promociones.]",
-2,3,True,2,5,13594,45.8,Email,Recurrentes,Recuperación entrega con inconveniente,"Asunto: 🚚 Tu pedido tuvo un problema  
+2,2,True,1,5,12959,67.1,Email,Recurrentes,Recuperación: entrega con problemas,"Asunto: 🚚 Tu pedido tuvo un problema  
 Hola, {nombre}:  
-Sabemos que tu entrega no fue la que esperabas. Estamos [ACCIÓN DE MEJORA] para evitar que vuelva a pasar. Te dejamos un cupón de [X%] para tu próxima compra. Si necesitás ayuda, escribinos a [CONTACTO].  
+Sabemos que tu experiencia no fue la que esperabas.  
+Para que no vuelva a pasar, estamos [ACCIÓN DE MEJORA].  
+Te dejamos un cupón de [X%] para tu próxima compra.  
+Si necesitás ayuda, escribinos a [CONTACTO].  
 [Botón: Usá tu cupón]  
 [Legal: Válido del DD/MM al DD/MM o hasta agotar stock. No acumulable con otras promociones.]",
-3,1,True,1,4,9501,31.6,WhatsApp,Nuevos,Promo Cocina 15%,"Hola, {nombre}. 🍳 Tenés 15% de descuento en toda la categoría Cocina. Elegí entre ollas, sartenes, utensilios y más, y pagá con la facilidad que te ofrece la app.  
+2,3,True,1,5,12959,68.6,Email,Recurrentes,Recuperación: entrega con problemas,"Asunto: 🚚 Tu pedido tuvo un problema  
+Hola, {nombre}:  
+Sabemos que tu experiencia no fue la que esperabas.  
+Para que no vuelva a pasar, estamos [ACCIÓN DE MEJORA].  
+Te dejamos un cupón de [X%] para tu próxima compra.  
+Si necesitás ayuda, escribinos a [CONTACTO].  
+[Botón: Usá tu cupón]  
+[Legal: Válido del DD/MM al DD/MM o hasta agotar stock. No acumulable con otras promociones.]",
+3,1,True,1,4,9036,16.9,WhatsApp,Nuevos,Promo Cocina 15%,"Hola, {nombre}.  
+¿Querés renovar tu cocina? Con el 15% de descuento podés elegir entre nuestra amplia variedad de utensilios y electrodomésticos.  
+Comprá fácil, segui tu pedido en tiempo real y disfrutá de la experiencia Hornero.  
+👉 [LINK]  
+Bases y condiciones: hornero.com.ar/legales",
+3,2,True,2,5,11625,39.5,WhatsApp,Nuevos,Promo Cocina 15%,"Hola, {nombre}.  
+¡15% de descuento en toda la categoría Cocina! 🍳  
+Elegí entre ollas, sartenes y accesorios y seguí tu pedido en tiempo real desde la app.  
 Bases y condiciones: hornero.com.ar/legales  
 Link: hornero.com.ar/cocina15",
-3,2,True,2,5,12049,60.4,WhatsApp,Nuevos,Promo Cocina 15%,"Hola, {nombre}.  
-¡15% de descuento en toda la sección de cocina!  
-Elegí entre electrodomésticos y accesorios, comprá con total facilidad y seguí tu pedido en tiempo real desde la app.  
-[Link corto]  
+3,3,True,1,4,8971,39.1,WhatsApp,Nuevos,Promo Cocina 15% para nuevos,"Hola, {nombre}.  
+¡Aprovechá el 15% de descuento en toda la categoría Cocina!  
+Variedad de utensilios, electrodomésticos y accesorios, todo a tu alcance.  
+Comprá fácil y seguí tu pedido en tiempo real desde la app.  
+[LINK]  
 Bases y condiciones: hornero.com.ar/legales",
-3,3,True,1,4,9523,3.2,WhatsApp,Nuevos,Promo Cocina 15%,"Hola, {nombre}.  
-¡15% de descuento en toda la sección de cocina! 🍳  
-Elegí entre cientos de estilos y pagá con la facilidad que te ofrece Hornero.  
-Comprá ahora y seguí tu pedido en tiempo real desde la app.  
-Bases y condiciones: hornero.com.ar/legales  
-👉 [LINK]",
-4,1,True,2,6,14778,63.9,Push,Recurrentes,Aires acondicionados disponibles,"Título: Aires acondicionados disponibles  
-Texto: Descubrí aires que mantienen tu casa fresca y cómoda. Abrí la app. 🌬️",
-4,2,True,1,5,12080,63.4,Push,Recurrentes,Aires acondicionados disponibles,"Título: Aires acondicionados en Hornero  
-Texto: Descubrí la variedad de aires que tenemos para mantener tu casa fresca. Abrí la app. 🌬️",
-4,3,True,2,6,14784,79.0,Push,Recurrentes,Aires acondicionados disponibles,"Título: Aires acondicionados disponibles  
-Texto: Descubrí aires que mantienen tu casa fresca y cómoda. Abrí la app. ❄️",
+4,1,True,1,5,11964,47.2,Push,Recurrentes,Amplia gama de aires acondicionados,"Título: ¡Aires para todos los gustos!  
+Texto: Descubrí la variedad de modelos y precios justos que tenemos. Abrí la app. 🌬️",
+4,2,True,1,5,11840,40.9,Push,Recurrentes,Aire fresco para tu hogar,"Título: Aires acondicionados disponibles  
+Texto: Descubrí la variedad que cabe en tu espacio. Abrí la app. 🌬️",
+4,3,True,2,6,14594,57.4,Push,Recurrentes,Aires acondicionados disponibles,"Título: Aires acondicionados disponibles  
+Texto: Tenés modelos compactos y de alta capacidad. Abrí la app. 🌬️",

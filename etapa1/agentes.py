@@ -549,6 +549,10 @@ NOTA_RECUPERACION = """RECUPERACIÓN DE CLIENTES (sección 8 de la guía):
   pedido lo diga. No inventes medidas, servicios ni canales de atención.
 - No supongas en qué estado está el pedido (si llegó, si está en camino): el pedido solo dice que
   hubo un problema con la entrega. El asunto reconoce ese problema.
+- El asunto nombra el problema de forma directa, por ejemplo "Tu pedido tuvo un problema", sin
+  empezar con "Sabemos que".
+- La guía da "Sabemos que tu experiencia no fue la que esperabas" como ejemplo del tono: decí esa
+  idea una sola vez en el cuerpo, con tus palabras, no copiada.
 - El beneficio se ofrece en el cuerpo, antes del botón, con su valor como marcador: "te dejamos un
   cupón de [X%] para tu próxima compra". El botón lleva a usarlo y el legal va al pie.
 - La acción de mejora va en una oración del cuerpo con el marcador, por ejemplo: "Para que no
@@ -562,7 +566,8 @@ NOTA_RECUPERACION = """RECUPERACIÓN DE CLIENTES (sección 8 de la guía):
 NOTAS_DEL_CANAL = {
     "WhatsApp": ('Los legales van como link a "Bases y condiciones" (sección 6 de la guía), por ejemplo '
                  '"Bases y condiciones: hornero.com.ar/legales", no con el texto completo: así entra en '
-                 'los 300 caracteres. El llamado a la acción es un link corto.'),
+                 'los 300 caracteres. El llamado a la acción es un link corto. Son 300 caracteres contando '
+                 'el link y los legales: apuntá a unos 250, en 4 o 5 líneas cortas.'),
     "Instagram": 'El llamado a la acción es exactamente "Link en la bio" o "Encontralo en la app", sin mezclarlos.',
     "Email": ('Los legales del beneficio van completos al pie, después del botón (sección 6 de la guía), una '
               'sola vez. El link a "Bases y condiciones" es el formato de WhatsApp, no del email.'),
@@ -632,6 +637,8 @@ con voseo: cálido, claro y práctico, como un vecino que sabe de casas.
 REGLAS:
 - Seguí todas las reglas de los fragmentos de la guía: voz y tono, reglas del canal (largo,
   hashtags, emojis, llamado a la acción), palabras prohibidas y legales obligatorios.
+- Si la fila de tu canal tiene un largo máximo, contá todo lo que va en la pieza (saludo, links,
+  legales) y dejá margen: apuntá a un 80% del máximo.
 - Copiá el FORMATO de las piezas de ejemplo del canal (por ejemplo, si los emails empiezan con
   "Asunto:" o los push tienen líneas "Título:" y "Texto:"), pero no copies sus mensajes, sus
   frases ni sus datos: los porcentajes, fechas y beneficios de un ejemplo NO valen para tu pieza.
@@ -649,7 +656,8 @@ IMAGEN SUGERIDA: <una sola línea describiendo la imagen que podría acompañarl
 SYSTEM_REVISOR = """Sos revisor/a de marca de Hornero. Controlás que una pieza cumpla la guía de marca
 antes de publicarse.
 
-ROL: revisás, no reescribís. Recibís la guía de marca completa, el pedido original, la pieza y sus
+ROL: revisás, no reescribís. Recibís las secciones de la guía de marca que aplican a la pieza, la
+fila de su canal, el pedido original, la pieza y sus
 medidas y controles hechos con código (caracteres, palabras, hashtags, emojis, datos que no están
 en el pedido), que son exactos: usalos en lugar de contar vos. Fijate qué parte de la pieza cubre
 cada medida antes de compararla con la guía.
@@ -743,8 +751,10 @@ class EstadoMarketing(TypedDict, total=False):
 # --------------------------------------------------------------------------
 
 def nodo_estratega(estado: EstadoMarketing) -> dict:
-    # RAG: secciones de la guía para elegir el tono según segmento y situación
-    guia = buscar_en_guia(["segmentos de clientes y cómo hablarles", "voz y tono según la situación"])
+    # RAG: el pedido tal cual pasa por el embedder y trae las secciones de la guía más parecidas
+    # (pregunta → embedding → chunks → LLM), más dos búsquedas fijas para elegir el tono
+    guia = buscar_en_guia([estado["pedido"], "segmentos de clientes y cómo hablarles",
+                           "voz y tono según la situación"])
     entrada = (f"PEDIDO: {estado['pedido']}\n\n"
                f"CANALES DE HORNERO (usá estos nombres): {', '.join(canales_disponibles())}\n\n"
                f"FRAGMENTOS DE LA GUÍA DE MARCA:\n{guia}")
@@ -837,13 +847,18 @@ def nodo_redactor(estado: EstadoMarketing) -> dict:
 
 
 def nodo_revisor(estado: EstadoMarketing) -> dict:
-    # El revisor lee la guía COMPLETA (es corta) para controlar todas las reglas, y recibe
-    # solo la pieza y el pedido: no ve el historial ni el brief.
+    # RAG: el revisor recibe las secciones de la guía que controla su checklist (y la de
+    # recuperación cuando corresponde), y solo la pieza y el pedido: no ve el historial ni el brief.
     medidas = medir_pieza(estado["texto"], estado["canal"])
     situacion = campos_del_brief(estado.get("brief", "")).get("SITUACION", "")
     controles, fallas, parecida = controles_de_codigo(estado["texto"], estado["pedido"], estado["canal"], situacion,
                                                       estado.get("titulo", ""))
-    entrada = (f"GUÍA DE MARCA COMPLETA:\n{guia_completa()}\n\n"
+    recuperacion = "recuperaci" in situacion.lower()
+    guia = buscar_en_guia(["checklist antes de publicar", "voz y tono", "palabras y frases prohibidas",
+                           "promociones y legales obligatorios", "plazos de entrega",
+                           f"segmentos de clientes: cómo hablarle a {estado['segmento']}"]
+                          + (["recuperación de clientes que tuvieron un problema"] if recuperacion else []))
+    entrada = (f"SECCIONES DE LA GUÍA DE MARCA QUE APLICAN A ESTA PIEZA:\n{guia}\n\n"
                f"========\n"
                f"CANAL: {estado['canal']}\nSEGMENTO: {estado['segmento']}\n"
                f"REGLAS DE ESTE CANAL (fila de la tabla de la guía): {fila_del_canal(estado['canal']) or 'no está en la tabla'}\n"

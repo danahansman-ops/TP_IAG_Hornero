@@ -44,15 +44,19 @@ python evaluar.py --consultas fuera   # el caso fuera de alcance: "funcionó" = 
 Pipeline secuencial con `StateGraph` de LangGraph: estratega → redactor → revisor → guardar.
 
 - **Estratega** (LLM + tool `leer_historial`): decide si el pedido está en alcance y arma el brief
-  (canal, segmento, situación, objetivo, datos del pedido, ya comunicado, ángulo, tono). Si está fuera
-  de alcance o el canal no existe, el flujo termina.
+  (canal, segmento, situación, objetivo, datos del pedido, ya comunicado, ángulo, tono). Recibe las
+  secciones de la guía que trae el RAG buscando con el pedido tal cual (más dos búsquedas fijas de
+  segmentos y tono). Si está fuera de alcance o el canal no existe, el flujo termina.
 - **Redactor** (LLM, sin tools): escribe TITULO, TEXTO e IMAGEN SUGERIDA. El código le pasa el brief sin
   lo ya comunicado, las secciones de la guía que trae el RAG, la fila de su canal de la tabla de la guía
-  y ejemplos del canal que el segmento no recibió.
+  y ejemplos del canal que el segmento no recibió. Si el canal tiene largo máximo, el prompt le pide
+  apuntar al 80% (en WhatsApp, unos 250 de 300 caracteres).
 - **Controles por código** (dentro de `nodo_revisor`, antes del LLM): datos inventados, beneficios,
   vigencias, contactos, links, características, tuteo, términos del brief, límites del canal y copia
   (similitud ≥ 0.85). Si fallan, la pieza vuelve al redactor sin llamar al revisor.
-- **Revisor** (LLM, sin tools): recibe la guía completa, la pieza y los controles; devuelve el checklist
+- **Revisor** (LLM, sin tools): recibe por RAG las secciones de la guía que controla su checklist (voz y
+  tono, palabras prohibidas, legales, plazos, el segmento y, si es recuperación, esa sección), la fila
+  del canal, la pieza y los controles; devuelve el checklist
   de 8 puntos y el veredicto. Solo se aprueba si el veredicto es exactamente `APROBADA` y ningún punto
   falla o falta.
 - **Guardar** (código): llama a `guardar_pieza` solo con piezas aprobadas.
@@ -79,10 +83,16 @@ Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
 - Si se cambia la forma de partir el PDF en `rag.py`, subir `VERSION_CHUNKING`: el índice se rearma
   solo (también si el PDF es más nuevo que el índice).
 - Los notebooks copian el código de los `.py`: si se cambia una función, actualizar su celda.
-- El RAG del redactor usa búsquedas armadas por el código, no el pedido tal cual. Se probó sumar el
-  pedido como búsqueda (como un RAG clásico) y la consulta 1 bajó de 3/3 a 0/3: trae secciones que
-  no corresponden (en el push de aires, la de recuperación de clientes).
+- El pedido tal cual pasa por el embedder solo en el estratega. El RAG del redactor usa búsquedas
+  armadas por el código: se probó sumarle el pedido y la consulta 1 bajó de 3/3 a 0/3, porque trae
+  secciones que no corresponden (en el push de aires, la de recuperación de clientes).
+- El email de recuperación queda cerca del umbral de copia: la sección 8 de la guía fija la estructura y
+  recomienda la frase "Sabemos que tu experiencia no fue la que esperabas", que ya usa el email del
+  historial. `NOTA_RECUPERACION` pide un asunto directo, sin "Sabemos que", y la evaluación pasó de
+  2/3 a 3/3 (similitud de 0.85 a 0.81). No subir el umbral: dejaría pasar copias reales.
+- Los controles por código siguen usando la guía completa (`guia_completa()`) para la tabla de canales
+  y los valores permitidos; el RAG es solo lo que leen los LLM.
 - Las etiquetas de las aristas condicionales del grafo son las claves que devuelven
   `despues_del_estratega` y `despues_del_revisor`; se ven en el dibujo del grafo.
-- Groq gratuito: 200.000 tokens por día por key (unos 16 pedidos) y límite por minuto; con
+- Groq gratuito: 200.000 tokens por día por organización, no por key (unos 16 pedidos) y límite por minuto; con
   `max_retries=5` el cliente espera y reintenta, por eso los tiempos varían.
