@@ -84,7 +84,7 @@ def buscar_en_guia(consultas: list[str], k: int = 1) -> str:
 
 
 def guia_completa() -> str:
-    """La guía entera, leída del PDF (es corta: unas 3 páginas). La usa el revisor."""
+    """La guía entera, leída del PDF (es corta: unas 3 páginas). La usan los controles por código."""
     return indice_guia.texto_completo()
 
 
