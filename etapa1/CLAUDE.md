@@ -23,7 +23,6 @@ pidió Hornero", no de "la consigna", y no se mencionan las clases.
 | `evaluar.py` | Corre las consultas de prueba varias veces y guarda cada corrida en `evaluacion_etapa1.csv`. |
 | `datos/etapa1/` | `guia_de_marca.pdf` y `contenidos_aprobados.csv` (el historial de piezas). |
 | `indices/` | El índice FAISS de la guía (`guia_marca.faiss` + `guia_marca_chunks.json`). Está subido al repo. |
-| `notebooks/` | Un `.ipynb` por archivo, con el mismo código explicado función por función. |
 | `ejemplo_mcp.py` | Ejemplo de MCP de la plantilla; la etapa 1 no lo usa. |
 
 ## Cómo correrlo
@@ -82,7 +81,6 @@ Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
   `evaluacion_etapa1.csv` con las consultas que se corran. Si se corre una sola, guardar antes las otras.
 - Si se cambia la forma de partir el PDF en `rag.py`, subir `VERSION_CHUNKING`: el índice se rearma
   solo (también si el PDF es más nuevo que el índice).
-- Los notebooks copian el código de los `.py`: si se cambia una función, actualizar su celda.
 - El pedido tal cual pasa por el embedder solo en el estratega. El RAG del redactor usa búsquedas
   armadas por el código: se probó sumarle el pedido y la consulta 1 bajó de 3/3 a 0/3, porque trae
   secciones que no corresponden (en el push de aires, la de recuperación de clientes).
