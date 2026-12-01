@@ -36,6 +36,7 @@ porque un falso positivo gasta un borrador sin que lo vea el revisor.
 main.py solo usa responder(). La etapa 2 reutiliza ejecutar_marketing().
 """
 
+import itertools
 import operator
 import os
 import re
@@ -87,7 +88,9 @@ llm = ChatGroq(api_key=os.getenv("GROQ_API_KEY"), model=MODELO, temperature=0.0,
 # Ciclo de corrección: si el revisor rechaza, el redactor reescribe con las observaciones.
 # Es lo que hace un equipo de Marketing real (escribe → revisa → corrige) y evita descartar una
 # pieza por un detalle corregible. Más vueltas suman tiempo y llamadas a Groq.
-MAX_BORRADORES = 2        # 1 borrador + 1 corrección como máximo (cada vuelta suma 2 llamadas al LLM)
+MAX_BORRADORES = 3        # 1 borrador + 2 correcciones como máximo (cada vuelta suma 1 o 2 llamadas al LLM).
+                          # Con 2, un borrador que corregía la copia y metía otra falla (p. ej. "materiales")
+                          # ya no tenía vuelta para corregirla.
 # True: guarda toda pieza aprobada, porque Hornero nos pidió entregar el CSV con las piezas de
 # TODAS las consultas de prueba. Un pedido que dice explícitamente "no lo guardes" gana igual.
 # False: guarda solo si el pedido lo pide ("guardalo").
@@ -202,6 +205,12 @@ BENEFICIOS = ["cuotas", "descuento", "cupón", "sin cargo", "gratis", "garantía
 # Calibrado con el historial: entre piezas distintas el máximo es ~0.49; una pieza nueva sobre el
 # mismo tema que otra da ~0.68; una copia casi literal da ~1.0.
 UMBRAL_COPIA = 0.85
+# Los embeddings miden el TEMA, no si se copiaron frases: dos posts distintos sobre la misma
+# colección para el mismo segmento dan ~0.90 aunque no compartan una oración. Por eso, entre
+# UMBRAL_COPIA y UMBRAL_COPIA_SEGURA la copia se confirma con frases compartidas (5 palabras
+# seguidas iguales que NO vienen del pedido: "la nueva colección de muebles de exterior" la trae
+# el pedido y la va a repetir cualquier pieza). Desde UMBRAL_COPIA_SEGURA es copia igual.
+UMBRAL_COPIA_SEGURA = 0.97
 
 
 # Tuteo (la guía, sección 2: voseo, no "compra tú"). Solo formas que no se confunden con el
@@ -380,18 +389,42 @@ def fallas_de_limites(texto: str, canal: str) -> list[str]:
 LEGAL_LARGO = re.compile(r"no\s+acumulable|agotar\s+stock|v[aá]lido\s+del\b", flags=re.IGNORECASE)
 
 
-def frases_compartidas(texto: str, otro: str, n: int = 5) -> list[str]:
+def frases_compartidas(texto: str, otro: str, n: int = 5, pedido: str = "") -> list[str]:
     """Oraciones de la pieza que comparten n palabras seguidas con otra pieza: le dicen al
-    redactor qué reescribir cuando la pieza es una copia (antes solo sabía "es casi igual")."""
-    palabras = lambda t: re.findall(r"\w+", t.lower())
-    otras = palabras(otro)
+    redactor qué reescribir cuando la pieza es una copia (antes solo sabía "es casi igual").
+    No cuentan las n palabras que también están en el pedido o en la guía (por ejemplo, el legal de
+    descuentos o "Sabemos que tu experiencia no fue la que esperabas", que la guía recomienda):
+    esas las repite cualquier pieza correcta. Tampoco los rótulos "[Legal:" y "[Botón:".
+    Los marcadores ([X%], [CONTACTO]) cortan la frase: "cupón de [X%] para tu próxima compra" no
+    es una copia por compartir el marcador, que es la forma obligatoria de dejar el dato pendiente."""
+    marcas = itertools.count()
+    def palabras(t):
+        t = re.sub(r"\[\s*(?:legal|bot[oó]n)\s*:", " ", t, flags=re.IGNORECASE)
+        t = re.sub(r"\[[^\]]*\]", lambda _: f" marcador{next(marcas)}x ", t)   # único: nunca coincide
+        return re.findall(r"\w+", t.lower())
+    otras, del_pedido = palabras(otro), palabras(pedido)
     ngramas = {tuple(otras[i:i + n]) for i in range(len(otras) - n + 1)}
+    ngramas -= {tuple(del_pedido[i:i + n]) for i in range(len(del_pedido) - n + 1)}
     copiadas = []
     for oracion in re.split(r"(?<=[.!?])\s+|\n", texto):
         w = palabras(oracion)
         if any(tuple(w[i:i + n]) in ngramas for i in range(len(w) - n + 1)):
             copiadas.append(oracion.strip())
     return copiadas
+
+
+def es_copia(texto: str, parecida: dict, pedido: str) -> bool:
+    """Copia del historial: muy parecida por embeddings Y con frases que no vienen del pedido
+    (o casi idéntica, desde UMBRAL_COPIA_SEGURA)."""
+    if parecida["similitud"] >= UMBRAL_COPIA_SEGURA:
+        return True
+    return parecida["similitud"] >= UMBRAL_COPIA and bool(frases_compartidas(texto, parecida["texto"],
+                                                                             pedido=pedido_y_guia(pedido)))
+
+
+def pedido_y_guia(pedido: str) -> str:
+    """Texto cuyas frases no cuentan como copia: el pedido y la guía de marca."""
+    return pedido + "\n" + guia_completa()
 
 
 def trae_datos_ajenos(texto: str, pedido: str) -> bool:
@@ -409,7 +442,7 @@ def controles_de_codigo(texto: str, pedido: str, canal: str, situacion: str = ""
       legales, como "CFTEA 0%"): son datos inventados y rechazan la pieza.
     - Beneficios (cuotas, descuento, cupón...) que el pedido no trae y aparecen sin un marcador
       [..] en la misma oración: rechazan la pieza.
-    - Similitud con la pieza más parecida del historial: si supera UMBRAL_COPIA, es una copia."""
+    - Copia del historial: similitud por embeddings más frases compartidas (ver es_copia)."""
     permitidos = set(_valores(pedido)) | set(_valores(guia_completa()))
     inventados = sorted({v for v in _valores(texto) if v not in permitidos})
     beneficios = beneficios_no_pedidos(texto, pedido)
@@ -434,7 +467,7 @@ def controles_de_codigo(texto: str, pedido: str, canal: str, situacion: str = ""
                f"- Características del producto que el pedido no trae: "
                f"{', '.join(caracteristicas) if caracteristicas else 'ninguna'}",
                f"- Pieza más parecida del historial: '{parecida['titulo']}' ({parecida['fecha']}, "
-               f"{parecida['segmento']}), similitud {parecida['similitud']:.2f} (copia desde {UMBRAL_COPIA})"]
+               f"{parecida['segmento']}), similitud {parecida['similitud']:.2f} (copia desde {UMBRAL_COPIA} si además comparte frases que no vienen del pedido)"]
     fallas = fallas_de_limites(texto, canal)
     faltan = [r for r in rotulos_del_canal(canal)
               if not re.search(rf"^\s*{r}\s*:", texto, flags=re.IGNORECASE | re.MULTILINE)]
@@ -475,12 +508,16 @@ def controles_de_codigo(texto: str, pedido: str, canal: str, situacion: str = ""
     if internos:
         fallas.append(f"Brief filtrado (control por código): la pieza dice {', '.join(internos)}, que son "
                       f"instrucciones internas. Escribí el texto para el cliente, sin nombrarlas.")
-    if parecida["similitud"] >= UMBRAL_COPIA:
+    if es_copia(texto, parecida, pedido):
+        copiadas = frases_compartidas(texto, parecida["texto"], pedido=pedido_y_guia(pedido))
+        # Se le muestra la pieza vieja: el redactor no ve lo ya comunicado, y sin esto no sabía
+        # de qué alejarse (volvía a escribir casi lo mismo con otras palabras)
         fallas.append(f"Copia del historial (control por código): la pieza es casi igual a "
                       f"'{parecida['titulo']}' ({parecida['fecha']}), similitud {parecida['similitud']:.2f}. "
-                      f"Escribí un mensaje nuevo, con otras frases."
-                      + (f" Frases copiadas: {'; '.join(repr(f) for f in frases_compartidas(texto, parecida['texto']))}."
-                         if frases_compartidas(texto, parecida["texto"]) else ""))
+                      f"Escribí un mensaje nuevo: reescribí con otras palabras sobre todo las frases copiadas de abajo "
+                      f"(los legales y las frases que da la guía pueden quedar iguales)."
+                      + (f" Frases copiadas: {'; '.join(repr(f) for f in copiadas)}." if copiadas else "")
+                      + f" La pieza del historial, que no tenés que repetir, es: \"{parecida['texto']}\"")
     return "\n".join(medidas), fallas, parecida
 
 
@@ -874,9 +911,12 @@ def nodo_revisor(estado: EstadoMarketing) -> dict:
         revision = "(No se llamó al revisor: la pieza no pasó los controles de código.)"
     else:
         revision = limpiar(preguntar(agente_revisor, entrada))
-        aprobada, observaciones = leer_revision(revision)
+        aprobada, observaciones = leer_revision(revision, estado["texto"])
+        if voseo_mal_rechazado(leer_checklist(revision)[1], estado["texto"]):
+            revision += ("\n\n(CONTROL DE CÓDIGO: el revisor marcó el voseo como NO CUMPLE, pero la pieza no "
+                         "tiene formas de tú ni de usted. Esa marca no se tiene en cuenta.)")
     copiados = list(estado.get("textos_copiados") or [])
-    if parecida["similitud"] >= UMBRAL_COPIA:
+    if es_copia(estado["texto"], parecida, estado["pedido"]):
         copiados.append(parecida["texto"])
     return {
         "aprobada": aprobada,
@@ -916,15 +956,41 @@ def leer_checklist(revision: str) -> tuple[dict[int, str], list[str]]:
     return marcas, fallidos
 
 
-def leer_revision(revision: str) -> tuple[bool, str]:
+# Renglones del checklist que hablan del voseo, y formas de usted (las de tú las detecta formas_de_tuteo)
+PUNTO_VOSEO = re.compile(r"voseo|tuteo|rioplatense|\btú\b", flags=re.IGNORECASE)
+USTED = re.compile(r"\busted(?:es)?\b", flags=re.IGNORECASE)
+
+
+def voseo_mal_rechazado(fallidos: list[str], texto: str) -> list[str]:
+    """Renglones del checklist que marcan NO CUMPLE en voseo cuando la pieza no tiene ninguna
+    forma de tú ni de usted. El tuteo se verifica con código (formas_de_tuteo): si el código no
+    encuentra ninguna, ese NO CUMPLE es un error del revisor (pasó en las pruebas: rechazó por
+    voseo una pieza sin verbos en segunda persona, con "Link en la bio", que es de la guía)."""
+    if not texto or formas_de_tuteo(texto) or USTED.search(texto):
+        return []
+    return [linea for linea in fallidos if PUNTO_VOSEO.search(linea)]
+
+
+def leer_revision(revision: str, texto: str = "") -> tuple[bool, str]:
     """Interpreta la respuesta del revisor. Falla cerrado: solo se aprueba si
     - el veredicto es exactamente APROBADA ("NO APROBADA", "APROBADA con cambios" o un
       veredicto vacío se toman como rechazo), y
     - el checklist trae los PUNTOS_CHECKLIST puntos, todos con CUMPLE o NO APLICA.
+    Excepción: un NO CUMPLE de voseo sin ninguna forma de tú ni de usted en la pieza (lo verifica
+    el código) no cuenta; si era lo único que fallaba, la pieza se aprueba.
     Si rechaza sin observaciones, arma una para que el redactor sepa qué corregir y el usuario
     no vea observaciones vacías."""
     veredicto = extraer_campo(revision, "VEREDICTO").upper().strip(" .!¡:")
     marcas, fallidos = leer_checklist(revision)
+    ignorados = voseo_mal_rechazado(fallidos, texto)
+    if ignorados:
+        fallidos = [f for f in fallidos if f not in ignorados]
+        for linea in ignorados:
+            m = NUMERO_DE_PUNTO.match(re.sub(r"^[\s\-*•#>|]+", "", linea).replace("**", ""))
+            if m:
+                marcas[int(m.group(1))] = "CUMPLE"
+        if not fallidos and veredicto == "RECHAZADA":
+            veredicto = "APROBADA"   # el único motivo del rechazo era el voseo mal marcado
     faltan = [str(n) for n in range(1, PUNTOS_CHECKLIST + 1) if n not in marcas]
     if veredicto == "APROBADA" and not fallidos and not faltan:
         return True, ""
@@ -941,6 +1007,9 @@ def leer_revision(revision: str) -> tuple[bool, str]:
         extra.append(f"El revisor no respondió los puntos {', '.join(faltan)} del checklist.")
     if not observaciones and not fallidos:
         extra.append("Revisá la pieza contra todas las reglas de la guía y corregí lo que no cumpla.")
+    if ignorados:
+        extra.append("Aclaración: el voseo de la pieza está bien (el código no encontró formas de tú "
+                     "ni de usted); no cambies eso por la observación de voseo.")
     return False, "\n".join(([observaciones] if observaciones else []) + extra)
 
 
