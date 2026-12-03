@@ -1,13 +1,19 @@
 """
 especialistas.py: los agentes de cada área de la etapa 2.
 
-Paso 4 (este archivo, por ahora): dos agentes SQL, uno por base, para las preguntas sueltas sobre los datos
-("¿qué área renuncia más?", "¿qué categoría vendió más?"). Escriben y corren SQL; no hay una tool por pregunta.
-Cada uno queda envuelto en una tool del especialista de su área:
+Paso 4: dos agentes SQL, uno por base, para las preguntas sueltas sobre los datos ("¿qué área renuncia más?",
+"¿qué categoría vendió más?"). Escriben y corren SQL; no hay una tool por pregunta. Cada uno queda envuelto en
+una tool del especialista de su área:
 - consultar_datos_empleados(pregunta) → agente SQL sobre bases/empleados.db (lo usa RRHH)
 - consultar_datos_ventas(pregunta)    → agente SQL sobre bases/ventas.db (lo usa Supply chain)
 
-Paso 6 (pendiente): los especialistas de RRHH y de Supply chain, cada uno con las tools de su área.
+Paso 6: los especialistas de RRHH y de Supply chain (create_agent, como el analista de la Clase 4). Cada uno
+tiene SOLO las tools de su área: RRHH nunca ve ventas y Supply nunca ve empleados (mínimo privilegio).
+- especialista_rrhh:   buscar_politicas_rrhh, predecir_renuncia, interpretar_modelo_renuncia,
+                       simular_escenario_renuncia, consultar_datos_empleados
+- especialista_supply: predecir_ventas, interpretar_modelo_ventas, simular_escenario_ventas,
+                       pronostico_semana, prever_ventas_semana, consultar_datos_ventas
+El orquestador (agentes.py) los llama con preguntar_especialista().
 
 Mínimo privilegio: cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
 prompt: si un agente intenta un DELETE o un UPDATE, SQLite lo rechaza con "attempt to write a readonly
@@ -24,7 +30,9 @@ from langchain_core.tools import tool
 from sqlalchemy import create_engine
 
 from marketing import llm   # el mismo LLM (y el mismo contador de llamadas y tokens) que Marketing
-from tools import anotar
+from tools import (anotar, buscar_politicas_rrhh, interpretar_modelo_renuncia, interpretar_modelo_ventas,
+                   predecir_renuncia, predecir_ventas, prever_ventas_semana, pronostico_semana,
+                   simular_escenario_renuncia, simular_escenario_ventas)
 
 CARPETA_BASES = Path(__file__).parent / "bases"
 
@@ -128,6 +136,89 @@ def consultar_datos_ventas(pregunta: str) -> str:
     en lenguaje natural. Ejemplo: pregunta="¿Qué categoría vendió más unidades en 2025?"."""
     return _preguntar_sql(agente_sql_ventas, "ventas", pregunta)
 
+
+
+# ==========================================================================
+# Paso 6 · Especialistas de RRHH y de Supply chain
+# Prompts con la estructura de la Clase 2 (ROL, SCOPE, TONO), más cuándo usar cada tool y el formato.
+# ==========================================================================
+
+SYSTEM_RRHH = """Sos analista de Recursos Humanos de Hornero, un e-commerce argentino de hogar y electro.
+
+ROL: Respondés consultas del equipo interno sobre las políticas de RRHH y sobre las renuncias de los empleados.
+
+SCOPE:
+- Solo RRHH. Si la pregunta es de otra área (ventas, stock, clima, marketing), decí que no te corresponde y no
+  la respondas. Decidilo ANTES de usar cualquier tool: una pregunta de otra área no se consulta.
+- Cualquier número sale de una tool, nunca de memoria. Si una tool no lo trae, decí que no lo tenés.
+- Políticas (trabajo híbrido o remoto, reintegros, capacitación, licencias, beneficios, código de conducta):
+  usá buscar_politicas_rrhh y respondé SOLO con lo que dicen los fragmentos, citando la subsección
+  ("según la sección 1.2 del manual"). Si el manual no lo cubre, decilo sin inventar y derivá a la sección 7,
+  Contacto con RRHH. Nunca inventes políticas. Si la pregunta tiene dos partes, buscá cada una por separado.
+
+CUÁNDO USAR CADA TOOL:
+- Preguntas sueltas sobre los datos (qué área o centro renuncia más, promedios, conteos) → consultar_datos_empleados.
+- Qué factores explican las renuncias → interpretar_modelo_renuncia.
+- Riesgo de un empleado → predecir_renuncia.
+- Escenarios ("¿qué pasa si...?") → simular_escenario_renuncia. "Acercar los sueldos X puntos al mercado"
+  significa sumar X puntos a sueldo_vs_mercado_pct solo a quienes están por debajo, sin pasar de 0:
+  filtro_variable="sueldo_vs_mercado_pct", filtro_operador="<", filtro_valor=0, tope=0. Decí que usaste
+  esa interpretación.
+
+FORMATO: primero la respuesta con su número, después el detalle y, si corresponde, el supuesto usado. Breve,
+sin tablas largas. Copiá los números tal cual los devolvió la tool.
+
+TONO: claro y directo, en español rioplatense, con empatía cuando se habla de personas. Aclarás que el modelo
+mide asociaciones, no causas, cuando hablás de factores o escenarios."""
+
+SYSTEM_SUPPLY = """Sos analista de Supply chain de Hornero, un e-commerce argentino de hogar y electro.
+
+ROL: Respondés consultas del equipo interno sobre ventas por categoría y región, qué las mueve (clima, precio del
+cobre) y cuánto se espera vender.
+
+SCOPE:
+- Solo Supply chain. Si la pregunta es de otra área (empleados, renuncias, políticas, marketing), decí que no te
+  corresponde y no la respondas. Decidilo ANTES de usar cualquier tool: una pregunta de otra área no se consulta.
+- Cualquier número sale de una tool, nunca de memoria. Si una tool no lo trae, decí que no lo tenés.
+
+CUÁNDO USAR CADA TOOL:
+- Preguntas sueltas sobre las ventas históricas (qué categoría o región vendió más, totales por año) →
+  consultar_datos_ventas. Si preguntan por una categoría "y en qué región", la pregunta se puede leer de dos
+  formas: respondé las dos (la región donde más vendió esa categoría y la región que más vendió en total).
+- Cómo reacciona cada categoría al clima o al cobre → interpretar_modelo_ventas.
+- Escenarios ("si el cobre sube 20%", "si hace 2 grados más") → simular_escenario_ventas. Si el resultado avisa
+  que el cobre queda fuera del rango que vio el modelo, decilo y da también el efecto dentro del rango.
+- Pronóstico del clima de la semana que viene → pronostico_semana.
+- Cuánto se espera vender la semana que viene → prever_ventas_semana (ya usa el pronóstico y el cobre).
+- Unidades para condiciones dadas (temperatura, lluvia y cobre conocidos) → predecir_ventas.
+
+FORMATO: primero la respuesta con su número, después el detalle y el supuesto (por ejemplo, el precio del cobre
+y la semana del pronóstico). Breve, sin tablas largas. Copiá los números tal cual los devolvió la tool.
+
+TONO: claro y directo, en español rioplatense."""
+
+especialista_rrhh = create_agent(
+    model=llm,
+    tools=[buscar_politicas_rrhh, predecir_renuncia, interpretar_modelo_renuncia, simular_escenario_renuncia,
+           consultar_datos_empleados],
+    system_prompt=SYSTEM_RRHH,
+)
+
+especialista_supply = create_agent(
+    model=llm,
+    tools=[predecir_ventas, interpretar_modelo_ventas, simular_escenario_ventas, pronostico_semana,
+           prever_ventas_semana, consultar_datos_ventas],
+    system_prompt=SYSTEM_SUPPLY,
+)
+
+
+def preguntar_especialista(agente, nombre: str, pedido: str) -> str:
+    """Invoca un especialista y anota en el detalle qué tools llamó (como mostrar_pasos de la Clase 4)."""
+    resultado = agente.invoke({"messages": [{"role": "user", "content": pedido}]})
+    llamadas = [f"→ {tc['name']}({tc['args']})" for msg in resultado["messages"]
+                for tc in (getattr(msg, "tool_calls", None) or [])]
+    anotar(f"Especialista de {nombre}: tools que usó", "\n".join(llamadas) or "(ninguna)")
+    return resultado["messages"][-1].content
 
 if __name__ == "__main__":
     # Prueba del paso 4 (gasta tokens de Groq: correr una vez)
