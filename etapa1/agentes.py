@@ -1108,13 +1108,8 @@ def formatear_respuesta(estado: EstadoMarketing) -> str:
               f"**Título interno:** {estado['titulo']}",
               texto_md,
               f"*Imagen sugerida:* {estado['imagen']}"]
-    if estado.get("aprobada"):
-        partes.append(f"✅ Aprobada por la revisión de marca ({estado['borradores']} borrador/es).")
-    else:
-        obs = estado.get("observaciones", "").replace("\n", "  \n")
-        partes.append(f"⚠️ No pasó la revisión de marca después de {estado['borradores']} borradores. "
-                      f"Observaciones pendientes:  \n{obs}")
-    partes.append(estado.get("resultado_guardado", ""))
+    # La respuesta es solo la pieza. El resultado de la revisión (con las observaciones, si no se
+    # aprobó) y el del guardado quedan en "Ver detalle": pasos del revisor y "4. Guardado".
     return "\n\n".join(partes)
 
 
