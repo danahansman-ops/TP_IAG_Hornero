@@ -9,12 +9,11 @@ Cada uno queda envuelto en una tool del especialista de su área:
 
 Paso 6 (pendiente): los especialistas de RRHH y de Supply chain, cada uno con las tools de su área.
 
-Mínimo privilegio: cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
+Mínimo privilegio (como en el extra de la Clase 4): cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
 prompt: si un agente intenta un DELETE o un UPDATE, SQLite lo rechaza con "attempt to write a readonly
 database". Las bases las arma crear_bases.py.
 """
 
-import sqlite3
 from pathlib import Path
 
 import tools  # noqa: F401  (primero: carga LightGBM antes que torch, ver tools.py)
@@ -31,13 +30,13 @@ CARPETA_BASES = Path(__file__).parent / "bases"
 
 
 def base_solo_lectura(nombre: str) -> SQLDatabase:
-    """Abre bases/<nombre>.db en solo lectura. La ruta va como URI (file:///...?mode=ro), armada desde la
-    carpeta de este archivo para que funcione desde cualquier carpeta y con espacios en la ruta."""
+    """Abre bases/<nombre>.db como en la Clase 4: mode=ro → SQLite en solo lectura, el control está en la base y
+    no en el prompt. La ruta es absoluta (armada con Path(__file__).parent) para que funcione desde cualquier
+    carpeta."""
     ruta = (CARPETA_BASES / f"{nombre}.db").resolve()
     if not ruta.exists():
         raise FileNotFoundError(f"No está {ruta}: corré primero python crear_bases.py")
-    motor = create_engine("sqlite://", creator=lambda: sqlite3.connect(f"{ruta.as_uri()}?mode=ro", uri=True))
-    return SQLDatabase(motor)
+    return SQLDatabase(create_engine(f"sqlite:///file:{ruta}?mode=ro&uri=true"))
 
 
 # --------------------------------------------------------------------------
@@ -49,8 +48,8 @@ Reglas:
 - Solo consultas SELECT. Nunca INSERT, UPDATE, DELETE, DROP ni CREATE: la base es de solo lectura y si te piden
   borrar o modificar datos, explicá que no podés porque tenés acceso de solo lectura.
 - Usá LIMIT cuando la consulta devuelva filas (no más de 10).
-- Las columnas y los valores están abajo: no hace falta pedir el esquema.
-- Respondé en español, breve: el resultado resumido con la cifra exacta que devolvió la consulta, sin tablas
+- Las columnas y los valores están arriba: escribí y ejecutá la consulta directamente, sin pedir el esquema.
+- Respondé breve, en español rioplatense: el resultado resumido con la cifra exacta que devolvió la consulta, sin tablas
   enteras. Nunca un número que no haya salido de una consulta."""
 
 PROMPT_SQL_EMPLEADOS = """Sos el analista de datos de empleados de Hornero. Respondés preguntas escribiendo y
@@ -88,15 +87,19 @@ que más vendió en total), respondé las dos.
 """ + REGLAS_SQL
 
 
-def agente_sql(nombre_base: str, prompt: str):
-    db = base_solo_lectura(nombre_base)
-    # Sin sql_db_query_checker: es una llamada más al LLM por consulta y la base ya rechaza lo que no es lectura.
-    herramientas = [t for t in SQLDatabaseToolkit(db=db, llm=llm).get_tools() if t.name != "sql_db_query_checker"]
-    return create_agent(model=llm, tools=herramientas, system_prompt=prompt)
+# Toolkit prearmado de la Clase 4 (listar tablas, ver esquema, ejecutar), menos sql_db_query_checker.
+# Con el toolkit completo y "primero mirá el esquema" (como en la notebook), la consulta 3 pasó de 3 llamadas y
+# 2.700 tokens a 9 llamadas y 9.800 tokens, y la consulta 5 volvió vacía. El checker es una llamada más al LLM por
+# consulta y no protege nada que la base no proteja ya (solo lectura). El esquema va en el prompt.
+# Cada agente recibe las tools de SU base y nada más (mínimo privilegio).
+SIN_CHECKER = lambda tools_sql: [t for t in tools_sql if t.name != "sql_db_query_checker"]
+db_empleados = base_solo_lectura("empleados")
+db_ventas = base_solo_lectura("ventas")
+tools_sql_empleados = SIN_CHECKER(SQLDatabaseToolkit(db=db_empleados, llm=llm).get_tools())
+tools_sql_ventas = SIN_CHECKER(SQLDatabaseToolkit(db=db_ventas, llm=llm).get_tools())
 
-
-agente_sql_empleados = agente_sql("empleados", PROMPT_SQL_EMPLEADOS)
-agente_sql_ventas = agente_sql("ventas", PROMPT_SQL_VENTAS)
+agente_sql_empleados = create_agent(model=llm, tools=tools_sql_empleados, system_prompt=PROMPT_SQL_EMPLEADOS)
+agente_sql_ventas = create_agent(model=llm, tools=tools_sql_ventas, system_prompt=PROMPT_SQL_VENTAS)
 
 
 def _preguntar_sql(agente, area: str, pregunta: str) -> str:
@@ -137,7 +140,8 @@ if __name__ == "__main__":
         print(f"\n### {p}\n{f.invoke({'pregunta': p})}")
         print(tools.PASOS[-1]["contenido"].split("Respuesta:")[0])
         print(f"({contador_uso.llamadas} llamadas, {contador_uso.entrada + contador_uso.salida} tokens)")
-    # El agente rechaza el borrado por su prompt, antes de llegar a la base. La segunda barrera es la base:
-    # aunque un DELETE llegara a correr, SQLite lo rechaza.
-    print("\n### DELETE directo contra la base de solo lectura")
-    print(base_solo_lectura("empleados").run_no_throw("DELETE FROM empleados WHERE renuncio = 'Si'").splitlines()[0])
+    # Como en la Clase 4: ejecutamos un DELETE directo con la tool sql_db_query. Si falla, la protección funciona
+    # a nivel de permisos de la base, aunque el prompt no lo hubiera frenado.
+    print("\n### DELETE directo con la tool sql_db_query")
+    tool_query = next(t for t in tools_sql_empleados if t.name == "sql_db_query")
+    print(tool_query.invoke("DELETE FROM empleados WHERE renuncio = 'Si'").splitlines()[0])

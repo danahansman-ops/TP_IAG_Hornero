@@ -126,7 +126,9 @@ def _empleados() -> pd.DataFrame:
     return df.merge(proba, on="id_empleado", validate="one_to_one")
 
 
-def _X_empleados(df: pd.DataFrame) -> pd.DataFrame:
+def _preparar_features(df: pd.DataFrame) -> pd.DataFrame:
+    # Como en la Clase 2: replica el preprocesamiento del entrenamiento (mismas columnas, mismo orden y las
+    # categóricas con las mismas categorías). Si difiere, las predicciones salen mal sin dar error.
     m = _modelo_renuncia()
     X = df[m["columnas"]].copy()
     for c in m["categoricas"]:
@@ -138,7 +140,7 @@ def _proba_fuera_de_muestra(df: pd.DataFrame) -> np.ndarray:
     """Probabilidad de cada empleado con el modelo de la partición que no lo vio al entrenar. Con los datos
     sin cambios da exactamente la columna 'probabilidad' de probabilidades_renuncia.csv, así el "antes" de una
     simulación es el mismo conteo de "en riesgo" que informa interpretar_modelo_renuncia."""
-    m, X, p = _modelo_renuncia(), _X_empleados(df), np.zeros(len(df))
+    m, X, p = _modelo_renuncia(), _preparar_features(df), np.zeros(len(df))
     for k, modelo in enumerate(m["particiones"]):
         fil = (df["particion"] == k).to_numpy()
         if fil.any():
@@ -232,9 +234,10 @@ def simular_escenario_renuncia(variable: VariableEmpleado, cambio: float, modo: 
                                filtro_variable: Optional[VariableEmpleado] = None,
                                filtro_operador: Optional[Operador] = None,
                                filtro_valor: Optional[float] = None,
-                               tope: Optional[float] = None) -> str:
+                               tope: Optional[float] = None, umbral: float = 0.5) -> str:
     """Simula un cambio en una variable de los empleados y devuelve cuántos están en riesgo de renunciar antes
-    y después, cuántos dejan de estarlo y la probabilidad media antes y después.
+    y después (probabilidad >= umbral, por defecto 0.5), cuántos dejan de estarlo y la probabilidad media antes
+    y después.
     - modo="suma": suma `cambio` a la variable (en sus unidades); modo="porcentaje": la multiplica por (1 + cambio/100).
     - filtro_variable, filtro_operador y filtro_valor (opcionales): aplicar el cambio solo a quienes cumplen la condición.
     - tope (opcional): nadie pasa de ese valor por el cambio.
@@ -243,7 +246,7 @@ def simular_escenario_renuncia(variable: VariableEmpleado, cambio: float, modo: 
     Acercar los sueldos 10 puntos al mercado (solo a quienes están por debajo, sin pasar de 0) →
     variable="sueldo_vs_mercado_pct", cambio=10, modo="suma", filtro_variable="sueldo_vs_mercado_pct",
     filtro_operador="<", filtro_valor=0, tope=0."""
-    df, m = _empleados(), _modelo_renuncia()
+    df = _empleados()
     if filtro_variable is not None and filtro_operador is not None and filtro_valor is not None:
         filas = OPERADORES[filtro_operador](df[filtro_variable], float(filtro_valor)).to_numpy()
         condicion = (f"solo a quienes tienen {DESCRIPCION_VARIABLE[filtro_variable]} {filtro_operador} "
@@ -252,14 +255,13 @@ def simular_escenario_renuncia(variable: VariableEmpleado, cambio: float, modo: 
         filas, condicion = np.ones(len(df), dtype=bool), "a todos los empleados"
     antes = df["probabilidad"].to_numpy()
     despues = _proba_fuera_de_muestra(_aplicar_cambio(df, variable, cambio, modo, filas, tope))
-    u = m["umbral_riesgo"]
-    r_antes, r_despues = antes >= u, despues >= u
+    r_antes, r_despues = antes >= umbral, despues >= umbral
     salen, entran = int((r_antes & ~r_despues).sum()), int((~r_antes & r_despues).sum())
     unidad = "%" if modo == "porcentaje" else ""
     texto = (f"Escenario: {DESCRIPCION_VARIABLE[variable]} {'+' if cambio >= 0 else ''}{_num(cambio, 1)}{unidad} "
              f"({modo}), {condicion}{f', con tope {_num(tope, 1)}' if tope is not None else ''} "
              f"({int(filas.sum())} empleados alcanzados).\n"
-             f"En riesgo (probabilidad ≥ 50%): {int(r_antes.sum())} antes → {int(r_despues.sum())} después "
+             f"En riesgo (probabilidad >= {umbral:.0%}): {int(r_antes.sum())} antes → {int(r_despues.sum())} después "
              f"({salen} dejan de estar en riesgo, {entran} entran).\n"
              f"Probabilidad media de renuncia: {_pct(antes.mean())} antes → {_pct(despues.mean())} después.")
     anotar("Modelo de renuncias: simular", texto)
@@ -503,3 +505,35 @@ def prever_ventas_semana(categoria: Categoria, region: Region) -> str:
              f"(semana del {m['semana_cobre_ultimo']}); no hay pronóstico del cobre.")
     anotar("Previsión de ventas de la semana", texto)
     return texto
+
+
+# --------------------------------------------------------------------------
+# Prueba por terminal: como en la Clase 4, cada tool se prueba sola con .invoke({...}) antes de dársela a un
+# agente. No usa el LLM (no gasta tokens). Los valores esperados están en CLAUDE.md.
+#     python tools.py
+# --------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    pruebas = [
+        (buscar_politicas_rrhh, {"consulta": "días de trabajo remoto"}),
+        (buscar_politicas_rrhh, {"consulta": "reintegro de internet"}),
+        (interpretar_modelo_renuncia, {"top_n": 5}),
+        (predecir_renuncia, {"id_empleado": 1024}),
+        (simular_escenario_renuncia, {"variable": "horas_extra_mes", "cambio": 0, "modo": "suma"}),
+        (simular_escenario_renuncia, {"variable": "sueldo_bruto", "cambio": 10, "modo": "porcentaje"}),
+        (simular_escenario_renuncia, {"variable": "horas_extra_mes", "cambio": 10, "modo": "suma"}),
+        (simular_escenario_renuncia, {"variable": "sueldo_vs_mercado_pct", "cambio": 10, "modo": "suma",
+                                      "filtro_variable": "sueldo_vs_mercado_pct", "filtro_operador": "<",
+                                      "filtro_valor": 0, "tope": 0}),
+        (interpretar_modelo_ventas, {"categoria": None}),
+        (simular_escenario_ventas, {"variable": "temperatura_media_c", "cambio": 0, "modo": "suma"}),
+        (simular_escenario_ventas, {"variable": "precio_cobre_usd_ton", "cambio": 20, "modo": "porcentaje",
+                                    "categorias": ["Electro", "Aires acondicionados"]}),
+        (pronostico_semana, {"region": "Cuyo"}),
+        (prever_ventas_semana, {"categoria": "Aires acondicionados", "region": "Cuyo"}),
+    ]
+    for herramienta, argumentos in pruebas:
+        resultado = herramienta.invoke(argumentos)
+        if herramienta is buscar_politicas_rrhh:   # el texto entero es largo: solo qué secciones trajo
+            resultado = "Secciones: " + ", ".join(l for l in resultado.splitlines() if l.startswith("["))
+        print(f"\n### {herramienta.name}({argumentos})\n{resultado}")

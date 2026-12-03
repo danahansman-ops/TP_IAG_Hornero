@@ -54,10 +54,9 @@ COLUMNAS_RENUNCIA = CATEGORICAS_RENUNCIA + NUMERICAS_RENUNCIA
 
 
 def clasificador():
-    # Pocos datos (2.000 filas): árboles chicos y aprendizaje lento para no sobreajustar.
-    return lgb.LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=20,
-                              subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
-                              random_state=SEMILLA, verbose=-1)
+    # El mismo clasificador de la Clase 2: LightGBM con 200 árboles. verbose=-1 solo apaga los mensajes.
+    # (Se probó uno más regularizado: AUC 0,77 contra 0,755 en test; preferimos el de la clase, más simple.)
+    return lgb.LGBMClassifier(n_estimators=200, random_state=SEMILLA, verbose=-1)
 
 
 def preparar_empleados(df: pd.DataFrame, categorias: dict) -> pd.DataFrame:
@@ -74,7 +73,7 @@ def entrenar_renuncias() -> dict:
     categorias = {c: sorted(df[c].unique()) for c in CATEGORICAS_RENUNCIA}
     X, y = preparar_empleados(df, categorias), (df["renuncio"] == "Si").astype(int)
 
-    # Validación 1: 80/20 estratificado
+    # Validación 1: 80% train / 20% test, como en la Clase 2; stratify mantiene la misma proporción de renuncias
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, random_state=SEMILLA)
     m_test = clasificador().fit(X_tr, y_tr)
     auc_test = roc_auc_score(y_te, m_test.predict_proba(X_te)[:, 1])
@@ -154,8 +153,8 @@ def preparar_ventas(df: pd.DataFrame, categorias: dict) -> pd.DataFrame:
 
 
 def regresor_lgbm():
-    return lgb.LGBMRegressor(n_estimators=600, learning_rate=0.03, num_leaves=31, min_child_samples=20,
-                             random_state=SEMILLA, verbose=-1)
+    # Misma configuración que el clasificador de la Clase 2, en su versión de regresión
+    return lgb.LGBMRegressor(n_estimators=200, random_state=SEMILLA, verbose=-1)
 
 
 def regresor_lineal():

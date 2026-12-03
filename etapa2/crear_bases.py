@@ -6,14 +6,15 @@ crear_bases.py: arma las dos bases SQLite que usan los agentes SQL. Se corre una
 - bases/empleados.db con la tabla empleados (de datos/etapa2/empleados.csv)
 - bases/ventas.db con la tabla ventas (de datos/etapa2/ventas.csv)
 
-Son dos bases separadas para que cada área vea solo lo suyo. Esta es la única conexión con permiso de
-escritura y se usa solo para crear las tablas; los agentes las abren en solo lectura (especialistas.py).
+Es el mismo código de la Clase 4: df.to_sql con una conexión de escritura que se usa solo para crear la tabla.
+Son dos bases separadas para que cada área vea solo lo suyo; los agentes las abren en solo lectura
+(especialistas.py).
 """
 
-import sqlite3
 from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import create_engine
 
 CARPETA = Path(__file__).parent
 DATOS = CARPETA / "datos" / "etapa2"
@@ -26,10 +27,12 @@ def crear_bases():
     BASES.mkdir(exist_ok=True)
     for tabla, archivo in TABLAS.items():
         df = pd.read_csv(DATOS / archivo)
-        with sqlite3.connect(BASES / f"{tabla}.db") as conexion:
-            df.to_sql(tabla, conexion, if_exists="replace", index=False)
-            filas = conexion.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
-        print(f"bases/{tabla}.db: tabla {tabla} con {filas} filas y {len(df.columns)} columnas")
+        # Conexión con permisos de escritura: solo la usamos nosotros para crear la tabla
+        engine_escritura = create_engine(f"sqlite:///{BASES / f'{tabla}.db'}")
+        # index=False no guarda el índice de pandas como columna; if_exists="replace" recrea la tabla si se vuelve a correr
+        df.to_sql(tabla, engine_escritura, index=False, if_exists="replace")
+        engine_escritura.dispose()
+        print(f"bases/{tabla}.db: tabla {tabla} con {len(df)} filas y {len(df.columns)} columnas")
 
 
 if __name__ == "__main__":
