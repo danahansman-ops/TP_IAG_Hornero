@@ -1,9 +1,9 @@
 """
-probar_mcp.py: qué ofrece el server MCP de clima. Igual que ejemplo_mcp.py (Clase 4), con otra configuración.
+probar_mcp.py: qué ofrece el server MCP de clima. Igual que ejemplo_mcp.py, con otra configuración.
 
     python probar_mcp.py
 
-Como en la notebook, pero en un .py: cada llamada asíncrona va envuelta en asyncio.run(...), y las tools MCP
+En un .py cada llamada asíncrona va envuelta en asyncio.run(...), y las tools MCP
 se llaman con ainvoke (son solo asíncronas). No usa el LLM.
 """
 

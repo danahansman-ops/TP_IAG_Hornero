@@ -6,7 +6,7 @@ crear_bases.py: arma las dos bases SQLite que usan los agentes SQL. Se corre una
 - bases/empleados.db con la tabla empleados (de datos/etapa2/empleados.csv)
 - bases/ventas.db con la tabla ventas (de datos/etapa2/ventas.csv)
 
-Es el mismo código de la Clase 4: df.to_sql con una conexión de escritura que se usa solo para crear la tabla.
+df.to_sql con una conexión de escritura que se usa solo para crear la tabla.
 Son dos bases separadas para que cada área vea solo lo suyo; los agentes las abren en solo lectura
 (especialistas.py).
 """

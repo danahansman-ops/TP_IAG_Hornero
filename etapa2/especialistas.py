@@ -9,7 +9,7 @@ Cada uno queda envuelto en una tool del especialista de su área:
 
 Paso 6 (pendiente): los especialistas de RRHH y de Supply chain, cada uno con las tools de su área.
 
-Mínimo privilegio (como en el extra de la Clase 4): cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
+Mínimo privilegio: cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
 prompt: si un agente intenta un DELETE o un UPDATE, SQLite lo rechaza con "attempt to write a readonly
 database". Las bases las arma crear_bases.py.
 """
@@ -30,8 +30,8 @@ CARPETA_BASES = Path(__file__).parent / "bases"
 
 
 def base_solo_lectura(nombre: str) -> SQLDatabase:
-    """Abre bases/<nombre>.db como en la Clase 4: mode=ro → SQLite en solo lectura, el control está en la base y
-    no en el prompt. La ruta es absoluta (armada con Path(__file__).parent) para que funcione desde cualquier
+    """Abre bases/<nombre>.db con mode=ro → SQLite en solo lectura: el control está en la base y no en el
+    prompt. La ruta es absoluta (armada con Path(__file__).parent) para que funcione desde cualquier
     carpeta."""
     ruta = (CARPETA_BASES / f"{nombre}.db").resolve()
     if not ruta.exists():
@@ -87,8 +87,8 @@ que más vendió en total), respondé las dos.
 """ + REGLAS_SQL
 
 
-# Toolkit prearmado de la Clase 4 (listar tablas, ver esquema, ejecutar), menos sql_db_query_checker.
-# Con el toolkit completo y "primero mirá el esquema" (como en la notebook), la consulta 3 pasó de 3 llamadas y
+# Toolkit prearmado de LangChain (listar tablas, ver esquema, ejecutar), menos sql_db_query_checker.
+# Con el toolkit completo y un prompt que pide mirar primero el esquema, la consulta 3 pasó de 3 llamadas y
 # 2.700 tokens a 9 llamadas y 9.800 tokens, y la consulta 5 volvió vacía. El checker es una llamada más al LLM por
 # consulta y no protege nada que la base no proteja ya (solo lectura). El esquema va en el prompt.
 # Cada agente recibe las tools de SU base y nada más (mínimo privilegio).
@@ -140,7 +140,7 @@ if __name__ == "__main__":
         print(f"\n### {p}\n{f.invoke({'pregunta': p})}")
         print(tools.PASOS[-1]["contenido"].split("Respuesta:")[0])
         print(f"({contador_uso.llamadas} llamadas, {contador_uso.entrada + contador_uso.salida} tokens)")
-    # Como en la Clase 4: ejecutamos un DELETE directo con la tool sql_db_query. Si falla, la protección funciona
+    # Un DELETE directo con la tool sql_db_query, sin pasar por el agente. Si falla, la protección funciona
     # a nivel de permisos de la base, aunque el prompt no lo hubiera frenado.
     print("\n### DELETE directo con la tool sql_db_query")
     tool_query = next(t for t in tools_sql_empleados if t.name == "sql_db_query")

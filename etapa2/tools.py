@@ -127,7 +127,7 @@ def _empleados() -> pd.DataFrame:
 
 
 def _preparar_features(df: pd.DataFrame) -> pd.DataFrame:
-    # Como en la Clase 2: replica el preprocesamiento del entrenamiento (mismas columnas, mismo orden y las
+    # Replica el preprocesamiento del entrenamiento (mismas columnas, mismo orden y las
     # categóricas con las mismas categorías). Si difiere, las predicciones salen mal sin dar error.
     m = _modelo_renuncia()
     X = df[m["columnas"]].copy()
@@ -508,7 +508,7 @@ def prever_ventas_semana(categoria: Categoria, region: Region) -> str:
 
 
 # --------------------------------------------------------------------------
-# Prueba por terminal: como en la Clase 4, cada tool se prueba sola con .invoke({...}) antes de dársela a un
+# Prueba por terminal: cada tool se prueba sola con .invoke({...}) antes de dársela a un
 # agente. No usa el LLM (no gasta tokens). Los valores esperados están en CLAUDE.md.
 #     python tools.py
 # --------------------------------------------------------------------------

@@ -1,8 +1,11 @@
 # Etapa 2: asistente único de Hornero (Marketing, RRHH y Supply chain)
 
 Contexto para quien trabaje en esta carpeta (personas o asistentes de código como Claude Code). El plan es la
-"Guía de la Etapa 2" (Dana, 1/12) y el código sigue las prácticas de las clases 1, 2 y 4. Acá está lo construido,
-qué se tomó de cada clase y lo que cambió respecto de la guía.
+"Guía de la Etapa 2" (Dana, 1/12). Acá está lo construido, las decisiones de implementación y lo que cambió
+respecto de la guía.
+
+En el código y en los textos se habla de "lo que nos pidió Hornero", no de "la consigna", y no se mencionan las
+clases (igual que en la etapa 1).
 
 ## Estado
 
@@ -29,31 +32,30 @@ python probar_mcp.py                  # lista las tools del server MCP de clima 
 python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.500 tokens)
 ```
 
-## Qué se tomó de cada clase
+## Decisiones de implementación
 
-- **Clase 1 (RAG):** embeddings `paraphrase-multilingual-MiniLM-L12-v2`, vectores normalizados, FAISS
+- **RAG:** embeddings `paraphrase-multilingual-MiniLM-L12-v2`, vectores normalizados, FAISS
   `IndexFlatIP` (similitud coseno) y k=3. El corte es por sección (el `rag.py` de la etapa 1) en vez de chunks
   fijos de 500 caracteres: el manual tiene secciones numeradas y así cada fragmento se puede citar.
-- **Clase 2 (modelo + tools):** `LGBMClassifier(n_estimators=200, random_state=42)`, partición 80/20
-  estratificada y AUC en test; `_preparar_features` replica el preprocesamiento del entrenamiento; la simulación
-  recibe `umbral` (0,5 por defecto) como `simular_aumento_sueldo`. La limitación que marcaba la notebook
-  (predecir sobre los datos de entrenamiento infla las probabilidades) se resolvió con probabilidades fuera de
-  muestra (ver "Cambios", punto 2).
-- **Clase 4 (tools, SQL y MCP):** cada tool se prueba sola con `.invoke({...})` (`python tools.py`); tools que
+- **Modelos y tools:** `LGBMClassifier(n_estimators=200, random_state=42)`, partición 80/20 estratificada y AUC
+  en test; `_preparar_features` replica el preprocesamiento del entrenamiento; la simulación recibe `umbral`
+  (0,5 por defecto). Predecir sobre los mismos datos de entrenamiento infla las probabilidades: se resolvió con
+  probabilidades fuera de muestra (ver "Cambios", punto 2).
+- **Tools, SQL y MCP:** cada tool se prueba sola con `.invoke({...})` (`python tools.py`); tools que
   devuelven texto corto y mensajes claros ante errores (empleado inexistente); `ContadorUso` colgado del `llm`
   que comparten todos los agentes; bases creadas con `df.to_sql` y un engine de escritura que se usa solo para
   eso; agentes SQL con `SQLDatabaseToolkit` sobre `sqlite:///file:...?mode=ro&uri=true`; la prueba de
-  `DELETE` invoca directo la tool `sql_db_query`, como la notebook; MCP con `MultiServerMCPClient`,
+  `DELETE` invoca directo la tool `sql_db_query`; MCP con `MultiServerMCPClient`,
   `asyncio.run` y la tool MCP envuelta en una `@tool` común ("forma 2" de `ejemplo_mcp.py`), y el host elige
   qué tool del server usa (mínimo privilegio).
 
 ## Números obtenidos (para el informe)
 
-- **Renuncias** (LightGBM de la Clase 2): AUC 0,755 en test y 0,733 ± 0,028 con validación cruzada de 5 partes.
+- **Renuncias** (LightGBM): AUC 0,755 en test y 0,733 ± 0,028 con validación cruzada de 5 partes.
   En riesgo (probabilidad fuera de muestra ≥ 50%): 396 de 2.000 (19,8%; renuncias reales 28,3%). Variables que
   más pesan: satisfacción con el clima (baja el riesgo), sueldo frente al mercado (baja), horas extra (sube),
   meses sin aumento (sube). Coincide con las correlaciones de control. Un LightGBM más regularizado daba
-  AUC 0,77; se prefirió el de la clase por simple.
+  AUC 0,77; se prefirió el de parámetros por defecto, por simple.
 - **Consulta 4** (interpretación elegida: +10 puntos solo a quienes cobran menos que el mercado, sin pasar de 0):
   1.209 empleados alcanzados; en riesgo 396 → 314 (115 salen, 33 entran); probabilidad media 23,6% → 19,8%.
 - **Ventas**: test con las últimas 52 semanas (2025-11-03 a 2026-10-26). MAE: LightGBM 26,7, línea de base
@@ -67,7 +69,7 @@ python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.
 - **Agentes SQL**: consulta 3 → Atención al cliente 40,0% y CD Córdoba 43,1%; consulta 5 → Electro 179.728 y
   AMBA 74.894. Unas 3 llamadas y 2.700 tokens por pregunta.
 
-## Cambios respecto de la guía (y de las notebooks)
+## Cambios respecto de la guía
 
 1. **Contador de uso (paso 7).** `ejecutar_marketing()` llama a `contador_uso.reiniciar()`. Si el orquestador
    comparte ese contador, llamar a Marketing a mitad de una consulta borra lo contado hasta ahí.
@@ -75,7 +77,7 @@ python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.
    agentes SQL usan el `llm` de `marketing.py`, así hay un solo contador.
 2. **Simulación de renuncias con probabilidades fuera de muestra (paso 2).** La guía calcula las
    probabilidades con `cross_val_predict` para contar quiénes están en riesgo, pero simula con el modelo final,
-   que vio a todos (la limitación que marcaba la Clase 2). Se guardan los 5 modelos de las particiones y cada
+   que vio a todos, y eso infla las probabilidades. Se guardan los 5 modelos de las particiones y cada
    empleado se simula con el modelo que no lo vio: con `cambio=0` la simulación da exactamente el mismo conteo.
 3. **Variables atadas en los dos sentidos.** Subir `sueldo_bruto` mueve `sueldo_vs_mercado_pct` (como dice la
    guía) y acercar `sueldo_vs_mercado_pct` también sube `sueldo_bruto`.
@@ -84,10 +86,10 @@ python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.
 5. **Cobre (paso 3).** La lineal con interacciones perdió por mucho (MAE 96,9), así que queda LightGBM con
    su límite. `simular_escenario_ventas` informa además el efecto solo en las semanas donde el cobre simulado
    sigue dentro de lo visto, y avisa cuántas quedan afuera.
-6. **Ruta de las bases (paso 4).** La misma URI de la Clase 4, pero con la ruta absoluta armada con
+6. **Ruta de las bases (paso 4).** La URI `sqlite:///file:...?mode=ro&uri=true`, con la ruta absoluta armada con
    `Path(__file__).parent` (la relativa depende de la carpeta desde donde se corre). Funciona con espacios.
-7. **Sin `sql_db_query_checker` (paso 4).** Con el toolkit completo y "primero mirá el esquema", como en la
-   notebook, la consulta 3 pasó de 3 llamadas y 2.700 tokens a 9 llamadas y 9.800 tokens, y la consulta 5 volvió
+7. **Sin `sql_db_query_checker` (paso 4).** Con el toolkit completo y un prompt que pide mirar primero el
+   esquema, la consulta 3 pasó de 3 llamadas y 2.700 tokens a 9 llamadas y 9.800 tokens, y la consulta 5 volvió
    vacía. El checker es una llamada más al LLM por consulta y no protege nada que la base no proteja ya; el
    esquema (columnas y valores) va en el prompt.
 8. **Solo lectura, dos barreras (paso 4).** Ante "borrá los empleados que renunciaron", el agente SQL se niega
