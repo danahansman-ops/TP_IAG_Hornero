@@ -7,7 +7,7 @@ una tool del especialista de su área:
 - consultar_datos_empleados(pregunta) → agente SQL sobre bases/empleados.db (lo usa RRHH)
 - consultar_datos_ventas(pregunta)    → agente SQL sobre bases/ventas.db (lo usa Supply chain)
 
-Paso 6: los especialistas de RRHH y de Supply chain (create_agent, como el analista de la Clase 4). Cada uno
+Paso 6: los especialistas de RRHH y de Supply chain (create_agent con las tools de su área). Cada uno
 tiene SOLO las tools de su área: RRHH nunca ve ventas y Supply nunca ve empleados (mínimo privilegio).
 - especialista_rrhh:   buscar_politicas_rrhh, predecir_renuncia, interpretar_modelo_renuncia,
                        simular_escenario_renuncia, consultar_datos_empleados
@@ -140,7 +140,7 @@ def consultar_datos_ventas(pregunta: str) -> str:
 
 # ==========================================================================
 # Paso 6 · Especialistas de RRHH y de Supply chain
-# Prompts con la estructura de la Clase 2 (ROL, SCOPE, TONO), más cuándo usar cada tool y el formato.
+# Prompts con la misma estructura que en la etapa 1 (rol, scope, tono), más cuándo usar cada tool y el formato.
 # ==========================================================================
 
 SYSTEM_RRHH = """Sos analista de Recursos Humanos de Hornero, un e-commerce argentino de hogar y electro.
@@ -213,7 +213,7 @@ especialista_supply = create_agent(
 
 
 def preguntar_especialista(agente, nombre: str, pedido: str) -> str:
-    """Invoca un especialista y anota en el detalle qué tools llamó (como mostrar_pasos de la Clase 4)."""
+    """Invoca un especialista y anota en el detalle qué tools llamó, con sus argumentos."""
     resultado = agente.invoke({"messages": [{"role": "user", "content": pedido}]})
     llamadas = [f"→ {tc['name']}({tc['args']})" for msg in resultado["messages"]
                 for tc in (getattr(msg, "tool_calls", None) or [])]

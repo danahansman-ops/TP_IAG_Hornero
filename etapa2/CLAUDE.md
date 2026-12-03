@@ -17,8 +17,9 @@ clases (igual que en la etapa 1).
 | 3 · Modelo de ventas | Hecho y probado | `entrenar_modelos.py`, `tools.py`, `modelos/` |
 | 4 · Agentes SQL | Hecho y probado | `crear_bases.py`, `especialistas.py`, `bases/` |
 | 5 · MCP de clima | Hecho y probado | `probar_mcp.py`, `tools.py` (`pronostico_semana`, `prever_ventas_semana`) |
-| 6 · Especialistas RRHH y Supply | Pendiente | `especialistas.py` |
-| 7 · Orquestador y `responder()` | Pendiente | `agentes.py` (hoy es la plantilla) |
+| 6 · Especialistas RRHH y Supply | Hecho; probadas solas las consultas 2, 4, 6 y 7 | `especialistas.py`, `probar_especialistas.py` |
+| 7 · Orquestador y `responder()` | Hecho; probadas por terminal la 8 y P1 | `agentes.py` |
+| 8 · Las 10 consultas en Streamlit | Pendiente (con capturas) | `main.py` |
 
 ## Cómo correrlo
 
@@ -30,6 +31,9 @@ python crear_bases.py                 # una vez: bases/ (ya están subidas)
 python tools.py                       # prueba cada tool sola con .invoke (sin LLM, no gasta tokens)
 python probar_mcp.py                  # lista las tools del server MCP de clima (sin LLM)
 python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.500 tokens)
+python probar_especialistas.py 2 7    # especialistas solos, sin orquestador (con LLM)
+python agentes.py "¿Quién ganó el Mundial 2022?"   # una consulta completa, con el detalle
+streamlit run main.py
 ```
 
 ## Decisiones de implementación
@@ -107,6 +111,35 @@ python especialistas.py               # prueba los agentes SQL (con LLM: unos 6.
     con LightGBM termina en `Segmentation fault`. `tools.py` importa `lightgbm` en su primera línea y
     `especialistas.py` importa `tools` primero. Cualquier archivo nuevo que use los modelos tiene que respetarlo.
 12. **Índices.** `etapa2/indices/` estaba en `.gitignore`; ahora se sube, igual que el de la etapa 1.
+
+## Pasos 6 y 7: cómo quedó y qué se probó
+
+- **Especialistas** (`especialistas.py`): cada uno es un `create_agent` con solo las tools de su área. Prompt con
+  rol, scope, cuándo usar cada tool, formato y tono. Decide si la pregunta es de su área antes de usar tools.
+- **Orquestador** (`agentes.py`): sus tools son `consultar_marketing`, `consultar_rrhh` y `consultar_supply`.
+  Rechaza lo fuera de alcance sin llamar a nada.
+- **La respuesta final la arma el código** (`armar_respuesta`) con lo que devolvió cada área, tal cual. Al
+  pedirle al orquestador que juntara las respuestas, resumía la de Supply y se perdían el pronóstico y el
+  supuesto del cobre.
+- **`consultar_marketing` recibe `datos_de_otra_area` (obligatorio).** Con solo una regla en el prompt, el
+  orquestador le pasaba a Marketing "armá un push" sin el dato de Supply. El dato le llega a Marketing como
+  contexto interno, para elegir el tema, sin citar el número.
+
+Pruebas (3/12):
+
+| Consulta | Resultado | Llamadas | Tokens |
+|---|---|---|---|
+| 2 (RRHH solo) | Cita 1.2 y 2.1: 3 días, martes y jueves, $25.000, "Mi Hornero" antes del día 5 | 3 | 7.195 |
+| 4 (RRHH solo) | Factores con su sentido; 396 → 314 en riesgo; dice la interpretación | 3 | 6.148 |
+| 6 (Supply solo) | Electro −17,6%, Aires −4,0% y el aviso del cobre (no dio la cifra dentro del rango) | 2 | 3.513 |
+| 7 (Supply solo) | 67 aires en Cuyo, semana 07/12 a 13/12, pronóstico y supuesto del cobre | 2 | 3.413 |
+| Otra área a RRHH | "No me corresponde" (antes de ajustar el prompt consultaba igual al SQL de empleados) | 3 | 4.038 |
+| 8 (orquestador) | Rechazo sin llamar a ninguna tool | 1 | 791 |
+| P1 (orquestador) | Supply completo (377 aires en AMBA). La pieza citaba el número ("la demanda subió 377"); el revisor la rechazó y no se guardó. Se ajustó cómo le llega el dato; falta volver a probar | 10 | 20.953 |
+
+Pendiente: las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle. Con
+10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. Antes de correr la consulta 1, el CSV de
+`datos/etapa1/` tiene que tener 12 filas (las pruebas de P1 se restauraron con `git checkout`).
 
 ## Reglas que no hay que romper
 

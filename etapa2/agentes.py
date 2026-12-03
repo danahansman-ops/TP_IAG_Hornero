@@ -1,7 +1,7 @@
 """
 agentes.py: el orquestador de la etapa 2 y responder(), el único punto de entrada que usa main.py.
 
-Patrón orchestrator-worker (Parte 2 de la Clase 4), en dos niveles:
+Patrón orchestrator-worker, en dos niveles:
 
     usuario ─► ORQUESTADOR ─┬─► consultar_marketing ─► pipeline de la etapa 1 (estratega → redactor → revisor → guardar)
                             ├─► consultar_rrhh      ─► especialista de RRHH   (RAG del manual, modelo de renuncias, SQL)
@@ -45,10 +45,11 @@ def consultar_marketing(pedido: str, datos_de_otra_area: str) -> str:
     # le pasaba a Marketing "armá un push" sin el dato de Supply, y la pieza salía sobre otra cosa.
     if datos_de_otra_area.strip():
         # Se aclara qué es el dato: en las pruebas, "se esperan 377 aires" terminó en el push como si fuera stock
-        # ("377 aires llegan... antes de que se agoten").
-        pedido = (f"{pedido}\nContexto de otra área para orientar la pieza: {datos_de_otra_area.strip()}. "
-                  f"Es una previsión interna de ventas, no stock ni una oferta: no la presentes como cantidad "
-                  f"disponible.")
+        # ("377 aires llegan... antes de que se agoten") y, después, como un dato para el cliente ("la demanda de
+        # aires subió 377"). Una previsión interna orienta el tema de la pieza; no se publica.
+        pedido = (f"{pedido}\nContexto interno de otra área, para elegir el tema de la pieza: "
+                  f"{datos_de_otra_area.strip()}. Es una previsión interna de ventas, no stock ni una oferta: "
+                  f"no cites el número en la pieza.")
     anotar("Orquestador → Marketing", pedido)
     # ejecutar_marketing() reinicia el contador compartido para medir su propio uso: se guarda lo que se llevaba
     # contado de esta consulta y se suma de nuevo al terminar.
@@ -116,8 +117,8 @@ TITULO_AREA = {"consultar_marketing": "Marketing", "consultar_rrhh": "RRHH", "co
 
 
 def armar_respuesta(mensajes) -> str:
-    """La respuesta final la arma el código con lo que devolvió cada área, tal cual (como en la Parte 1 de la
-    Clase 4: lo que llega al usuario lo decide el código, no un LLM). En las pruebas, al pedirle al orquestador que
+    """La respuesta final la arma el código con lo que devolvió cada área, tal cual: lo que llega al usuario lo
+    decide el código, no un LLM. En las pruebas, al pedirle al orquestador que
     juntara las respuestas, resumía la de Supply y se perdían el pronóstico y el supuesto del cobre.
     Si no llamó a ninguna área (fuera de alcance), la respuesta es el texto del orquestador."""
     partes = [(TITULO_AREA.get(getattr(m, "name", ""), ""), m.content) for m in mensajes
