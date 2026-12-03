@@ -52,16 +52,19 @@ Pipeline secuencial con `StateGraph` de LangGraph: estratega → redactor → re
   apuntar al 80% (en WhatsApp, unos 250 de 300 caracteres).
 - **Controles por código** (dentro de `nodo_revisor`, antes del LLM): datos inventados, beneficios,
   vigencias, contactos, links, características, tuteo, términos del brief, límites del canal y copia
-  (similitud ≥ 0.85). Si fallan, la pieza vuelve al redactor sin llamar al revisor.
+  (similitud ≥ 0.85 con una pieza del historial **y** frases de 5 palabras compartidas que no vienen
+  del pedido ni de la guía; desde 0.97 es copia igual). Si fallan, la pieza vuelve al redactor sin
+  llamar al revisor; si es copia, le muestran la pieza vieja y las frases a reescribir.
 - **Revisor** (LLM, sin tools): recibe por RAG las secciones de la guía que controla su checklist (voz y
   tono, palabras prohibidas, legales, plazos, el segmento y, si es recuperación, esa sección), la fila
   del canal, la pieza y los controles; devuelve el checklist
   de 8 puntos y el veredicto. Solo se aprueba si el veredicto es exactamente `APROBADA` y ningún punto
-  falla o falta.
+  falla o falta. Excepción: si marca NO CUMPLE en voseo y el código no encuentra formas de tú ni de
+  usted en la pieza (`voseo_mal_rechazado`), esa marca no cuenta.
 - **Guardar** (código): llama a `guardar_pieza` solo con piezas aprobadas.
 
 Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
-`paraphrase-multilingual-MiniLM-L12-v2`. `MAX_BORRADORES = 2`.
+`paraphrase-multilingual-MiniLM-L12-v2`. `MAX_BORRADORES = 3` (1 borrador + 2 correcciones).
 
 ## Reglas que no hay que romper
 
@@ -77,6 +80,8 @@ Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
 
 ## Cuidados al cambiar cosas
 
+- `evaluacion_etapa1.csv` se midió con `MAX_BORRADORES = 2` y el control de copia anterior (solo
+  similitud ≥ 0.85). No se volvió a correr con la versión actual.
 - `evaluar.py` restaura `contenidos_aprobados.csv` después de cada corrida, pero **sobrescribe**
   `evaluacion_etapa1.csv` con las consultas que se corran. Si se corre una sola, guardar antes las otras.
 - Si se cambia la forma de partir el PDF en `rag.py`, subir `VERSION_CHUNKING`: el índice se rearma
@@ -87,7 +92,8 @@ Modelo: `openai/gpt-oss-20b` en Groq, `temperature=0`. Embeddings:
 - El email de recuperación queda cerca del umbral de copia: la sección 8 de la guía fija la estructura y
   recomienda la frase "Sabemos que tu experiencia no fue la que esperabas", que ya usa el email del
   historial. `NOTA_RECUPERACION` pide un asunto directo, sin "Sabemos que", y la evaluación pasó de
-  2/3 a 3/3 (similitud de 0.85 a 0.81). No subir el umbral: dejaría pasar copias reales.
+  2/3 a 3/3 (similitud de 0.85 a 0.81). No subir el umbral: dejaría pasar copias reales. Las frases
+  de la guía y del pedido no cuentan como copia (`pedido_y_guia`).
 - Los controles por código siguen usando la guía completa (`guia_completa()`) para la tabla de canales
   y los valores permitidos; el RAG es solo lo que leen los LLM.
 - Las etiquetas de las aristas condicionales del grafo son las claves que devuelven
