@@ -4,8 +4,8 @@ Contexto para quien trabaje en esta carpeta (personas o asistentes de código co
 "Guía de la Etapa 2" (Dana, 1/12). Acá está lo construido, las decisiones de implementación y lo que cambió
 respecto de la guía.
 
-En el código y en los textos se habla de "lo que nos pidió Hornero", no de "la consigna", y no se mencionan las
-clases (igual que en la etapa 1).
+En el código y en los textos se habla de "lo que nos pidió Hornero", y no se cita el material de la materia
+(igual que en la etapa 1).
 
 ## Estado
 
@@ -63,7 +63,7 @@ streamlit run main.py
 - **Consulta 4** (interpretación elegida: +10 puntos solo a quienes cobran menos que el mercado, sin pasar de 0):
   1.209 empleados alcanzados; en riesgo 396 → 314 (115 salen, 33 entran); probabilidad media 23,6% → 19,8%.
 - **Ventas**: test con las últimas 52 semanas (2025-11-03 a 2026-10-26). MAE: LightGBM 26,7, línea de base
-  52,4, lineal con interacciones 96,9 unidades por semana. Se eligió LightGBM (R² 0,98).
+  52,4, lineal con interacciones 38,9 unidades por semana. Se eligió LightGBM (R² 0,98).
   Aires +19% por °C, Calefacción −14% por °C, Jardín +7% por °C y −11% con +10 mm de lluvia.
 - **Consulta 6** (cobre +20%): Electro −17,6% y Aires −4,0% en las 52 semanas. En el 63,5% de esas semanas el
   cobre simulado supera el máximo visto (11.160): solo en las 19 semanas dentro del rango, Electro −20,2% y
@@ -77,7 +77,9 @@ streamlit run main.py
 
 1. **Contador de uso (paso 7).** `ejecutar_marketing()` llama a `contador_uso.reiniciar()`. Si el orquestador
    comparte ese contador, llamar a Marketing a mitad de una consulta borra lo contado hasta ahí.
-   `consultar_marketing` tiene que guardar los valores antes y sumarlos después. Los especialistas y los
+   Guardar los valores y sumarlos después no alcanza: el orquestador puede correr las tools de un mismo turno
+   en paralelo, y el reinicio borraría lo que cuenta la otra área. `consultar_marketing` anula el reinicio
+   mientras corre Marketing, y sus llamadas se suman al total. Los especialistas y los
    agentes SQL usan el `llm` de `marketing.py`, así hay un solo contador.
 2. **Simulación de renuncias con probabilidades fuera de muestra (paso 2).** La guía calcula las
    probabilidades con `cross_val_predict` para contar quiénes están en riesgo, pero simula con el modelo final,
@@ -87,8 +89,9 @@ streamlit run main.py
    guía) y acercar `sueldo_vs_mercado_pct` también sube `sueldo_bruto`.
 4. **Filtro de la simulación sin `eval`.** El filtro es estructurado (`filtro_variable`, `filtro_operador`,
    `filtro_valor`), no un texto que se evalúa: el LLM no puede mandar código.
-5. **Cobre (paso 3).** La lineal con interacciones perdió por mucho (MAE 96,9), así que queda LightGBM con
-   su límite. `simular_escenario_ventas` informa además el efecto solo en las semanas donde el cobre simulado
+5. **Cobre (paso 3).** La lineal con interacciones (un nivel por categoría y región, y una pendiente por
+   categoría para temperatura, lluvia y cobre) le gana a la línea de base pero pierde con LightGBM (MAE 38,9
+   contra 26,7), así que queda LightGBM con su límite. `simular_escenario_ventas` informa además el efecto solo en las semanas donde el cobre simulado
    sigue dentro de lo visto, y avisa cuántas quedan afuera.
 6. **Ruta de las bases (paso 4).** La URI `sqlite:///file:...?mode=ro&uri=true`, con la ruta absoluta armada con
    `Path(__file__).parent` (la relativa depende de la carpeta desde donde se corre). Funciona con espacios.
