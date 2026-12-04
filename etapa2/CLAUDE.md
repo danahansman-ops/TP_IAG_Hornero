@@ -140,12 +140,12 @@ Pruebas (3/12):
 | RRHH + Supply | Deriva a las dos áreas; 40,0% y 179.728, en dos bloques | 11 | 13.047 |
 | P2 (orquestador) | Deriva a RRHH, que explica que la base es de solo lectura (antes el orquestador la rechazaba como fuera de alcance) | 3 | 3.711 |
 | 8 (orquestador) | Rechazo sin llamar a ninguna tool | 1 | 791 |
-| P1 (orquestador) | Supply completo (377 aires en AMBA). La pieza sigue citando el número aunque se le pide que no, y como si fuera stock ("la próxima semana llegan 377 aires"); en la última corrida el revisor la aprobó. Pendiente de decidir (ver abajo) | 9 | 17.099 |
+| P1 (orquestador) | Supply completo (381 aires en AMBA). A Marketing le llega solo el tema, sin la cantidad: el push sale sin el número ("Aires acondicionados llegan en AMBA") y el revisor lo aprueba | 9 | 17.043 |
 
-**P1, pendiente de decidir.** Una previsión interna de ventas no debería aparecer en un push a clientes, pero el
-redactor la cita igual: como el número viene en el pedido, los controles de la etapa 1 lo aceptan como dato
-permitido. Opciones: (a) pasarle a Marketing solo el tema, sin el número (lo decide el código); (b) dejar que lo
-use, si el grupo entiende que "el push usa el dato" significa citarlo.
+**P1, decidido: opción (a).** Una previsión interna de ventas no es un dato para clientes. Antes, con el
+número en el pedido y solo una regla en el prompt, el redactor lo citaba como si fuera stock y los controles de la
+etapa 1 lo aceptaban como dato permitido. Ahora `consultar_marketing` borra las cantidades (no las fechas) del dato
+de la otra área antes de pasárselo a Marketing, así que la pieza no puede citarlo.
 
 Pendiente: las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle. Con
 10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. Antes de correr la consulta 1, el CSV de

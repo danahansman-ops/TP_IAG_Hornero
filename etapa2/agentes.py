@@ -17,6 +17,7 @@ Patrón orchestrator-worker, en dos niveles:
 main.py solo usa responder(): devuelve {"respuesta": str, "detalle": [{"titulo", "contenido"}]}.
 """
 
+import re
 import time
 
 import tools  # noqa: F401  (primero: carga LightGBM antes que torch, ver tools.py)
@@ -28,6 +29,11 @@ from marketing import contador_uso, describir_uso, ejecutar_marketing, llm
 from tools import PASOS, anotar
 
 
+# Una cantidad suelta (377, 1.234, 17,6%, −4%), pero no una fecha como 07/12: lo que se borra del dato de otra
+# área antes de pasárselo a Marketing (ver consultar_marketing)
+CANTIDAD = re.compile(r"(?<![\w/.,])[-−+]?\d[\d.,]*\s*%?(?![\w/])")
+
+
 # --------------------------------------------------------------------------
 # Las tres tools del orquestador: cada una corre un agente (o un flujo) completo
 # --------------------------------------------------------------------------
@@ -37,19 +43,20 @@ def consultar_marketing(pedido: str, datos_de_otra_area: str) -> str:
     """Delega en Marketing: arma piezas de comunicación para clientes de Hornero (posts de Instagram o LinkedIn,
     emails, WhatsApp o push) que cumplen la guía de marca, y guarda las aprobadas.
     - pedido: el pedido de la pieza tal cual lo escribió el usuario, sin resumirlo.
-    - datos_de_otra_area: si la pieza tiene que usar un dato que trajo otra área (por ejemplo, las unidades que
-      Supply espera vender), copialo acá con su número exacto; si no hay, pasá "".
+    - datos_de_otra_area: si la pieza tiene que basarse en lo que trajo otra área (por ejemplo, la previsión de
+      ventas de Supply), resumilo acá: qué producto, qué región y qué semana; si no hay, pasá "".
     Ejemplo: pedido="Con eso, armá un push para clientes Recurrentes.",
     datos_de_otra_area="Supply chain: se esperan 377 aires acondicionados en AMBA la semana del 07/12 al 13/12"."""
     # Un parámetro obligatorio en vez de una regla en el prompt: en las pruebas, con solo la regla el orquestador
     # le pasaba a Marketing "armá un push" sin el dato de Supply, y la pieza salía sobre otra cosa.
     if datos_de_otra_area.strip():
-        # Se aclara qué es el dato: en las pruebas, "se esperan 377 aires" terminó en el push como si fuera stock
-        # ("377 aires llegan... antes de que se agoten") y, después, como un dato para el cliente ("la demanda de
-        # aires subió 377"). Una previsión interna orienta el tema de la pieza; no se publica.
-        pedido = (f"{pedido}\nContexto interno de otra área, para elegir el tema de la pieza: "
-                  f"{datos_de_otra_area.strip()}. Es una previsión interna de ventas, no stock ni una oferta: "
-                  f"no cites el número en la pieza.")
+        # A Marketing le llega solo el tema: el código borra las cantidades antes de pasárselo. Una previsión
+        # interna de ventas no es un dato para clientes, y en las pruebas, aunque el prompt pedía no citarla, el
+        # push la publicaba como si fuera stock ("la próxima semana llegan 377 aires") y el revisor lo aprobaba,
+        # porque el número venía en el pedido. Las fechas (07/12) se conservan: dicen de qué semana se habla.
+        tema = re.sub(r"\s{2,}", " ", CANTIDAD.sub("", datos_de_otra_area)).strip()
+        pedido = (f"{pedido}\nContexto interno de otra área, para elegir el tema de la pieza (no es stock ni una "
+                  f"oferta): {tema}.")
     anotar("Orquestador → Marketing", pedido)
     # ejecutar_marketing() reinicia el contador compartido para medir su propio uso: se guarda lo que se llevaba
     # contado de esta consulta y se suma de nuevo al terminar.
