@@ -9,7 +9,7 @@ __pycache__/
 
 # Índices FAISS: el de la etapa 1 se sube para que la primera consulta no tenga que armarlo.
 # Si cambia el PDF, borren la carpeta indices/ y se vuelve a armar sola.
-etapa2/indices/
+# etapa2/indices/ se sube igual que el de la etapa 1
 # Archivos de macOS
 .DS_Store
 

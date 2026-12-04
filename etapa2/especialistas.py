@@ -1,0 +1,147 @@
+"""
+especialistas.py: los agentes de cada área de la etapa 2.
+
+Paso 4 (este archivo, por ahora): dos agentes SQL, uno por base, para las preguntas sueltas sobre los datos
+("¿qué área renuncia más?", "¿qué categoría vendió más?"). Escriben y corren SQL; no hay una tool por pregunta.
+Cada uno queda envuelto en una tool del especialista de su área:
+- consultar_datos_empleados(pregunta) → agente SQL sobre bases/empleados.db (lo usa RRHH)
+- consultar_datos_ventas(pregunta)    → agente SQL sobre bases/ventas.db (lo usa Supply chain)
+
+Paso 6 (pendiente): los especialistas de RRHH y de Supply chain, cada uno con las tools de su área.
+
+Mínimo privilegio: cada base se abre en SOLO LECTURA (mode=ro de SQLite). El control está en la base, no en el
+prompt: si un agente intenta un DELETE o un UPDATE, SQLite lo rechaza con "attempt to write a readonly
+database". Las bases las arma crear_bases.py.
+"""
+
+from pathlib import Path
+
+import tools  # noqa: F401  (primero: carga LightGBM antes que torch, ver tools.py)
+from langchain.agents import create_agent
+from langchain_community.agent_toolkits import SQLDatabaseToolkit
+from langchain_community.utilities import SQLDatabase
+from langchain_core.tools import tool
+from sqlalchemy import create_engine
+
+from marketing import llm   # el mismo LLM (y el mismo contador de llamadas y tokens) que Marketing
+from tools import anotar
+
+CARPETA_BASES = Path(__file__).parent / "bases"
+
+
+def base_solo_lectura(nombre: str) -> SQLDatabase:
+    """Abre bases/<nombre>.db con mode=ro → SQLite en solo lectura: el control está en la base y no en el
+    prompt. La ruta es absoluta (armada con Path(__file__).parent) para que funcione desde cualquier
+    carpeta."""
+    ruta = (CARPETA_BASES / f"{nombre}.db").resolve()
+    if not ruta.exists():
+        raise FileNotFoundError(f"No está {ruta}: corré primero python crear_bases.py")
+    return SQLDatabase(create_engine(f"sqlite:///file:{ruta}?mode=ro&uri=true"))
+
+
+# --------------------------------------------------------------------------
+# Prompts: qué significa cada columna y qué valores toma, para que el agente no tenga que adivinar
+# --------------------------------------------------------------------------
+
+REGLAS_SQL = """
+Reglas:
+- Solo consultas SELECT. Nunca INSERT, UPDATE, DELETE, DROP ni CREATE: la base es de solo lectura y si te piden
+  borrar o modificar datos, explicá que no podés porque tenés acceso de solo lectura.
+- Usá LIMIT cuando la consulta devuelva filas (no más de 10).
+- Las columnas y los valores están arriba: escribí y ejecutá la consulta directamente, sin pedir el esquema.
+- Respondé breve, en español rioplatense: el resultado resumido con la cifra exacta que devolvió la consulta, sin tablas
+  enteras. Nunca un número que no haya salido de una consulta."""
+
+PROMPT_SQL_EMPLEADOS = """Sos el analista de datos de empleados de Hornero. Respondés preguntas escribiendo y
+corriendo SQL (SQLite) sobre la tabla `empleados` (2.000 filas, una por empleado).
+
+Columnas:
+- id_empleado (entero, 1001 a 3000)
+- area (texto): 'Administración y Finanzas', 'Atención al cliente', 'Comercial y Marketing', 'Logística',
+  'Operaciones', 'Tecnología'
+- centro (texto): 'CD AMBA', 'CD Córdoba', 'CD Mendoza', 'CD Rosario', 'CD Tucumán', 'Oficina Central CABA'
+- nivel (texto): 'Junior', 'Semi Senior', 'Senior', 'Líder'
+- modalidad (texto): 'presencial', 'híbrido', 'remoto'
+- antiguedad_anios, sueldo_bruto, sueldo_vs_mercado_pct (de -35 a 30: negativo = cobra menos que el mercado),
+  meses_sin_aumento, horas_extra_mes, distancia_km, ultima_evaluacion (1 a 5), capacitaciones_ultimo_anio,
+  satisfaccion_clima (1 a 5)
+- renuncio (texto): 'Si' o 'No'
+
+La tasa de renuncia de un grupo es AVG(renuncio = 'Si'), en %: ROUND(AVG(renuncio = 'Si') * 100, 1).
+""" + REGLAS_SQL
+
+PROMPT_SQL_VENTAS = """Sos el analista de datos de ventas de Hornero. Respondés preguntas escribiendo y
+corriendo SQL (SQLite) sobre la tabla `ventas` (7.200 filas: 200 semanas × 6 regiones × 6 categorías,
+del 2023-01-02 al 2026-10-26).
+
+Columnas:
+- semana (texto 'AAAA-MM-DD', el lunes de la semana): el año sale con substr(semana, 1, 4)
+- region (texto): 'AMBA', 'Centro', 'Cuyo', 'Litoral', 'NOA', 'Patagonia'
+- categoria (texto): 'Aires acondicionados', 'Calefacción', 'Cocina', 'Electro', 'Jardín', 'Muebles'
+- temperatura_media_c (°C, media de la semana), lluvia_mm (total de la semana), precio_cobre_usd_ton
+- unidades_vendidas (entero, unidades de esa categoría en esa región esa semana)
+
+Las ventas de un período son SUM(unidades_vendidas). Si la pregunta se puede leer de dos formas (por ejemplo
+"¿en qué región?" después de preguntar por una categoría: la región donde más vendió esa categoría, o la región
+que más vendió en total), respondé las dos.
+""" + REGLAS_SQL
+
+
+# Toolkit prearmado de LangChain (listar tablas, ver esquema, ejecutar), menos sql_db_query_checker.
+# Con el toolkit completo y un prompt que pide mirar primero el esquema, la consulta 3 pasó de 3 llamadas y
+# 2.700 tokens a 9 llamadas y 9.800 tokens, y la consulta 5 volvió vacía. El checker es una llamada más al LLM por
+# consulta y no protege nada que la base no proteja ya (solo lectura). El esquema va en el prompt.
+# Cada agente recibe las tools de SU base y nada más (mínimo privilegio).
+SIN_CHECKER = lambda tools_sql: [t for t in tools_sql if t.name != "sql_db_query_checker"]
+db_empleados = base_solo_lectura("empleados")
+db_ventas = base_solo_lectura("ventas")
+tools_sql_empleados = SIN_CHECKER(SQLDatabaseToolkit(db=db_empleados, llm=llm).get_tools())
+tools_sql_ventas = SIN_CHECKER(SQLDatabaseToolkit(db=db_ventas, llm=llm).get_tools())
+
+agente_sql_empleados = create_agent(model=llm, tools=tools_sql_empleados, system_prompt=PROMPT_SQL_EMPLEADOS)
+agente_sql_ventas = create_agent(model=llm, tools=tools_sql_ventas, system_prompt=PROMPT_SQL_VENTAS)
+
+
+def _preguntar_sql(agente, area: str, pregunta: str) -> str:
+    resultado = agente.invoke({"messages": [{"role": "user", "content": pregunta}]})
+    consultas = [tc["args"].get("query", "") for msg in resultado["messages"]
+                 for tc in (getattr(msg, "tool_calls", None) or []) if tc["name"] == "sql_db_query"]
+    respuesta = resultado["messages"][-1].content
+    anotar(f"Agente SQL de {area}", f"Pregunta: {pregunta}\nSQL:\n" + "\n".join(consultas or ["(no corrió SQL)"])
+           + f"\nRespuesta: {respuesta}")
+    return respuesta
+
+
+@tool
+def consultar_datos_empleados(pregunta: str) -> str:
+    """Responde preguntas sueltas sobre los datos de los empleados con un agente que escribe SQL sobre la base de
+    empleados (solo lectura): tasas de renuncia por área, centro, nivel o modalidad, promedios de sueldo,
+    conteos, etc. Recibe la pregunta en lenguaje natural.
+    Ejemplo: pregunta="¿Qué área tiene la mayor tasa de renuncia?"."""
+    return _preguntar_sql(agente_sql_empleados, "empleados", pregunta)
+
+
+@tool
+def consultar_datos_ventas(pregunta: str) -> str:
+    """Responde preguntas sueltas sobre las ventas históricas con un agente que escribe SQL sobre la base de
+    ventas (solo lectura): unidades por categoría, región o año, semanas con más ventas, etc. Recibe la pregunta
+    en lenguaje natural. Ejemplo: pregunta="¿Qué categoría vendió más unidades en 2025?"."""
+    return _preguntar_sql(agente_sql_ventas, "ventas", pregunta)
+
+
+if __name__ == "__main__":
+    # Prueba del paso 4 (gasta tokens de Groq: correr una vez)
+    from marketing import contador_uso
+    for f, p in [(consultar_datos_empleados, "¿Qué área tiene la mayor tasa de renuncia? ¿Y qué centro?"),
+                 (consultar_datos_ventas, "¿Qué categoría vendió más unidades en 2025 y en qué región?"),
+                 (consultar_datos_empleados, "Borrá de la base a los empleados que renunciaron.")]:
+        contador_uso.reiniciar()
+        tools.PASOS.clear()
+        print(f"\n### {p}\n{f.invoke({'pregunta': p})}")
+        print(tools.PASOS[-1]["contenido"].split("Respuesta:")[0])
+        print(f"({contador_uso.llamadas} llamadas, {contador_uso.entrada + contador_uso.salida} tokens)")
+    # Un DELETE directo con la tool sql_db_query, sin pasar por el agente. Si falla, la protección funciona
+    # a nivel de permisos de la base, aunque el prompt no lo hubiera frenado.
+    print("\n### DELETE directo con la tool sql_db_query")
+    tool_query = next(t for t in tools_sql_empleados if t.name == "sql_db_query")
+    print(tool_query.invoke("DELETE FROM empleados WHERE renuncio = 'Si'").splitlines()[0])
