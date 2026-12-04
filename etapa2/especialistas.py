@@ -167,7 +167,8 @@ CUÁNDO USAR CADA TOOL:
 - Preguntas sueltas sobre los datos (qué área o centro renuncia más, promedios, conteos) → consultar_datos_empleados.
 - Pedidos de modificar o borrar datos de empleados → pasalos igual a consultar_datos_empleados y explicá lo que
   devuelva: la base es de solo lectura, así que nadie puede modificarla desde este asistente.
-- Qué factores explican las renuncias → interpretar_modelo_renuncia.
+- Qué factores explican las renuncias → interpretar_modelo_renuncia. Para cada factor decí también su sentido
+  (si al subir la variable el riesgo sube o baja), que viene en el resultado de la tool.
 - Riesgo de un empleado → predecir_renuncia.
 - Escenarios ("¿qué pasa si...?") → simular_escenario_renuncia. "Acercar los sueldos X puntos al mercado"
   significa sumar X puntos a sueldo_vs_mercado_pct solo a quienes están por debajo, sin pasar de 0:

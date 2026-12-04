@@ -52,7 +52,7 @@ flowchart LR
         T2["predecir_renuncia<br/>interpretar_modelo_renuncia<br/>simular_escenario_renuncia"]
         SE[Agente SQL de empleados]
         PDF[(manual_politicas_rrhh.pdf<br/>índice FAISS)]
-        MR[(modelo_renuncia.pkl<br/>LightGBM clasificador)]
+        MR[(modelo_renuncia.pkl<br/>regresión logística)]
         DBE[(empleados.db<br/>solo lectura)]
         R --> T1 --> PDF
         R --> T2 --> MR
@@ -64,7 +64,7 @@ flowchart LR
         T3["predecir_ventas<br/>interpretar_modelo_ventas<br/>simular_escenario_ventas"]
         T4["pronostico_semana<br/>prever_ventas_semana"]
         SV[Agente SQL de ventas]
-        MV[(modelo_ventas.pkl<br/>LightGBM regresor)]
+        MV[(modelo_ventas.pkl<br/>lineal sobre log de ventas)]
         MCP[["Server MCP de clima<br/>(Open-Meteo)"]]
         PC[(pronostico_clima.csv<br/>plan B)]
         DBV[(ventas.db<br/>solo lectura)]
@@ -103,7 +103,7 @@ flowchart LR
 | **Marketing** (etapa 1) | Las de la etapa 1 (`leer_historial`, `guardar_pieza`) y el RAG de la guía de marca | `guia_de_marca.pdf`, `contenidos_aprobados.csv` | Consulta 1: post de Instagram para Premium, guardado como fila 13 |
 | **Especialista de RRHH** | `buscar_politicas_rrhh`, `predecir_renuncia`, `interpretar_modelo_renuncia`, `simular_escenario_renuncia`, `consultar_datos_empleados` | Manual de RRHH (RAG), modelo de renuncias, `empleados.db` | Consulta 2: 3 días remotos y $25.000 de internet, citando las secciones 1.2 y 2.1 |
 | **Agente SQL de empleados** | `SQLDatabaseToolkit` sin `sql_db_query_checker` | `empleados.db`, solo lectura | Consulta 3: Atención al cliente 40,0%, CD Córdoba 43,1% |
-| **Especialista de Supply** | `predecir_ventas`, `interpretar_modelo_ventas`, `simular_escenario_ventas`, `pronostico_semana`, `prever_ventas_semana`, `consultar_datos_ventas` | Modelo de ventas, server MCP de clima, `ventas.db` | Consulta 7: 67 aires en Cuyo, semana del 07/12 al 13/12 |
+| **Especialista de Supply** | `predecir_ventas`, `interpretar_modelo_ventas`, `simular_escenario_ventas`, `pronostico_semana`, `prever_ventas_semana`, `consultar_datos_ventas` | Modelo de ventas, server MCP de clima, `ventas.db` | Consulta 7: 63 aires en Cuyo, semana del 07/12 al 13/12 |
 | **Agente SQL de ventas** | `SQLDatabaseToolkit` sin `sql_db_query_checker` | `ventas.db`, solo lectura | Consulta 5: Electro 179.728; AMBA |
 
 **Por qué estos agentes, tools y datos.**
@@ -122,19 +122,21 @@ flowchart LR
 
 Los dos modelos se entrenan con `python entrenar_modelos.py` y se guardan en `modelos/`.
 
-**Renuncias (LightGBM clasificador).**
+**Renuncias (regresión logística).**
 - **Variables:** área, centro, nivel, modalidad, antigüedad, sueldo bruto, sueldo frente al mercado (%), meses sin aumento, horas extra por mes, distancia, última evaluación, capacitaciones del último año y satisfacción con el clima laboral. Objetivo: `renuncio`.
-- **Validación:** partición 80/20 estratificada y validación cruzada de 5 partes. **AUC 0,755 en test y 0,733 ± 0,028 en validación cruzada.** Un LightGBM más regularizado daba 0,77; preferimos el de parámetros por defecto (`n_estimators=200`), por simple.
-- **En riesgo:** probabilidad de renuncia ≥ 50%, calculada **fuera de muestra** (cada empleado con el modelo de la partición que no lo vio). Son 396 de 2.000 (19,8%; las renuncias reales son 28,3%). Con el modelo final, que vio a todos, las probabilidades salen infladas.
-- **Interpretación:** importancia por permutación (cuánto baja el AUC al mezclar cada variable) y sentido (qué pasa con la probabilidad si la variable sube un desvío). Lo que más pesa: satisfacción con el clima (baja el riesgo), sueldo frente al mercado (baja), horas extra (sube) y meses sin aumento (sube). Coincide con las correlaciones directas sobre los datos.
-- **Consulta 4:** "acercar los sueldos 10 puntos al mercado" es ambigua. Elegimos sumar 10 puntos solo a quienes cobran menos que el mercado (`sueldo_vs_mercado_pct < 0`), sin pasar de 0. Alcanza a 1.209 empleados; en riesgo pasan de **396 a 314** (115 salen y 33 entran) y la probabilidad media baja de 23,6% a 19,8%. El sueldo bruto se mueve junto con el porcentaje.
+- **Comparación:** LightGBM (`n_estimators=200`) contra una regresión logística (categóricas en one-hot y numéricas estandarizadas). Con validación cruzada de 5 partes, **la logística da AUC 0,787 ± 0,034 y LightGBM 0,733 ± 0,028**. `entrenar_modelos.py` se queda con la de mayor AUC: la logística. Con 2.000 empleados y efectos que van siempre en el mismo sentido, el modelo más simple generaliza mejor.
+- **Validación del elegido:** partición 80/20 estratificada: **AUC 0,814 en test**.
+- **En riesgo:** probabilidad de renuncia ≥ 50%, calculada **fuera de muestra** (cada empleado con el modelo de la partición que no lo vio). Son 360 de 2.000 (18,0%; las renuncias reales son 28,3%). Con el modelo final, que vio a todos, las probabilidades salen infladas.
+- **Interpretación:** importancia por permutación (cuánto baja el AUC al mezclar cada variable) y sentido (qué pasa con la probabilidad si la variable sube un desvío). Lo que más pesa: sueldo frente al mercado (baja el riesgo), satisfacción con el clima (baja), meses sin aumento (sube) y horas extra (sube). Coincide con las correlaciones directas sobre los datos.
+- **Consulta 4:** "acercar los sueldos 10 puntos al mercado" es ambigua. Elegimos sumar 10 puntos solo a quienes cobran menos que el mercado (`sueldo_vs_mercado_pct < 0`), sin pasar de 0. Alcanza a 1.209 empleados; en riesgo pasan de **360 a 254** (106 salen y ninguno entra) y la probabilidad media baja de 28,3% a 24,7%. El sueldo bruto se mueve junto con el porcentaje.
 
-**Ventas (LightGBM regresor).**
+**Ventas (regresión lineal sobre el logaritmo de las ventas).**
 - **Variables:** categoría, región, temperatura media, lluvia y precio del cobre. Objetivo: unidades vendidas por semana.
 - **Validación temporal:** test con las últimas 52 semanas (2025-11-03 a 2026-10-26), entrenamiento con las anteriores. Con una partición al azar, el modelo vería semanas posteriores a las que predice.
-- **Métricas (MAE en unidades por semana):** LightGBM **26,7** (R² 0,98), línea de base 52,4 y regresión lineal con interacciones 38,9 (un nivel por categoría y región, y una pendiente por categoría para temperatura, lluvia y cobre). Se eligió LightGBM y se reentrenó con todas las semanas.
-- **Interpretación:** Aires +19% por cada °C más, Calefacción −14% por °C, Jardín +7% por °C y −11% con 10 mm más de lluvia.
-- **Consulta 6 (cobre +20%):** Electro −17,6% y Aires −4,0% en las últimas 52 semanas. Los árboles no extrapolan: en el 63,5% de esas semanas el cobre simulado supera el máximo visto (11.160 USD/t). Solo en las semanas que quedan dentro del rango, el efecto es Electro −20,2% y Aires −8,6%. La tool informa las dos cifras y el especialista las da.
+- **Candidatos:** la línea de base (promedio de cada categoría y región), LightGBM, una regresión lineal con interacciones (un nivel por categoría y región, y una pendiente por categoría para temperatura, lluvia y cobre) y la misma lineal sobre `log(1 + unidades)`. En la lineal sobre el logaritmo cada efecto es un porcentaje de las ventas de la categoría, no una cantidad fija de unidades, y así se comportan los datos ("Aires +19% por °C" pesa distinto en AMBA que en Patagonia). Usamos `log1p` porque hay 3 semanas con 0 ventas.
+- **Métricas (MAE en unidades por semana):** lineal sobre log **22,9** (R² 0,98), LightGBM 26,7, lineal 38,9 y línea de base 52,4. Se eligió la de menor MAE, la lineal sobre log, y se reentrenó con todas las semanas.
+- **Interpretación:** Aires +18,6% por cada °C más, Calefacción −14,9% por °C, Jardín +6,2% por °C y −11,5% con 10 mm más de lluvia. Con el cobre +10%: Aires −14,3%, Electro −12,8%, y Cocina y Muebles casi no cambian.
+- **Consulta 6 (cobre +20%):** Electro −24,0% y Aires −26,5% en las últimas 52 semanas. En el 63,5% de esas semanas el cobre simulado supera el máximo visto (11.160 USD/t). LightGBM no extrapola: ahí su predicción queda plana y daba solo Electro −17,6% y Aires −4,0%. La lineal sobre log sí extrapola, y por eso, además de predecir mejor, la elegimos.
 
 ## 4. Decisiones de diseño y alternativas descartadas
 
@@ -142,7 +144,9 @@ Los dos modelos se entrenan con `python entrenar_modelos.py` y se guardan en `mo
 
 **El dato de otra área llega a Marketing como tema, sin cantidades.** En P1, el push citaba la previsión interna como si fuera stock ("la próxima semana llegan 377 aires"), aunque el prompt pedía no citarla, y el revisor lo aprobaba porque el número venía en el pedido. Una previsión interna no es un dato para clientes. `consultar_marketing` tiene un parámetro obligatorio `datos_de_otra_area` (con solo una regla en el prompt, el orquestador le pasaba "armá un push" sin el dato) y el código le borra las cantidades antes de pasárselo; las fechas se conservan.
 
-**Simulación con probabilidades fuera de muestra.** Simular con el modelo final, que vio a todos los empleados, infla las probabilidades. Se guardan los 5 modelos de la validación cruzada y cada empleado se simula con el que no lo vio: con `cambio=0` la simulación da exactamente el mismo conteo de riesgo.
+**Simulación con probabilidades fuera de muestra.** Simular con el modelo final, que vio a todos los empleados, infla las probabilidades. Se guardan los 5 modelos de la validación cruzada y cada empleado se simula con el que no lo vio. El "antes" y el "después" salen de la misma función (no del CSV, que guarda la probabilidad redondeada): con `cambio=0` la simulación da exactamente el mismo conteo de riesgo.
+
+**Los modelos se eligen por validación.** Para cada modelo comparamos un candidato flexible (LightGBM) con uno más simple (logística o lineal), con la misma partición, y `entrenar_modelos.py` se queda con el mejor: mayor AUC en validación cruzada para renuncias y menor MAE en las últimas 52 semanas para ventas. En los dos casos ganó el más simple.
 
 **Filtro de la simulación sin `eval`.** El filtro es estructurado (`filtro_variable`, `filtro_operador`, `filtro_valor`), no un texto que se evalúa: el LLM no puede mandar código.
 
@@ -159,7 +163,9 @@ Los dos modelos se entrenan con `python entrenar_modelos.py` y se guardan en `mo
 | Un orquestador plano con seis subagentes (políticas, riesgo, SQL de empleados, ventas, SQL de ventas, Marketing) | Más simple de leer, pero el orquestador elige entre más opciones y se equivoca más |
 | Un enrutador por código (palabras clave) | Más barato y rápido, pero falla con preguntas que no usan las palabras esperadas o que mezclan dos áreas |
 | Agentes SQL conectados directo al orquestador | Más corto, pero rompe el mínimo privilegio por área |
-| Regresión lineal con interacciones para ventas | Extrapola el cobre y le gana a la línea de base, pero su MAE (38,9) es 45% más alto que el de LightGBM (26,7) |
+| LightGBM para renuncias | AUC 0,733 en validación cruzada, contra 0,787 de la logística |
+| LightGBM para ventas | MAE 26,7 contra 22,9 de la lineal sobre log, y no extrapola el cobre (consulta 6) |
+| Regresión lineal sobre las unidades, sin logaritmo | MAE 38,9: suma una cantidad fija de unidades por °C en todas las regiones, cuando el efecto es un porcentaje |
 | Pedirle al orquestador que redacte la respuesta final | Resumía y perdía datos (ver arriba) |
 | Pasarle a Marketing la previsión con la regla "no cites el número" | El push la citaba igual; ahora la quita el código |
 
@@ -212,7 +218,7 @@ No lo implementamos.
 
 **Modelos**
 - **Miden asociación, no causa.** Que el sueldo frente al mercado baje el riesgo no prueba que subir sueldos reduzca las renuncias en esa medida; la simulación de la consulta 4 es una estimación con ese supuesto.
-- **Extrapolación del cobre.** LightGBM no extrapola: con el cobre +20% muchas semanas quedan fuera de lo visto y el efecto con todas las semanas está subestimado. Por eso se informa también el efecto dentro del rango.
+- **Extrapolación del cobre.** La lineal sobre log extrapola, pero con el cobre +20% el 63,5% de las semanas quedan fuera de lo visto: ahí el resultado supone que el efecto porcentual sigue igual más allá de 11.160 USD/t.
 - **Supuesto del cobre en la previsión.** `prever_ventas_semana` usa el último precio conocido; si el cobre cambió, la previsión también.
 
 **Clima**
@@ -244,12 +250,12 @@ Cada pieza se probó sola por terminal antes de conectarla a un agente, y cada n
 |---|---|
 | 2 | Cita las secciones 1.2 y 2.1: hasta 3 días remotos, martes y jueves presenciales, $25.000 por mes con factura en "Mi Hornero" antes del día 5 |
 | 3 | Atención al cliente 40,0%; CD Córdoba 43,1% |
-| 4 | Factores con su sentido; en riesgo 396 → 314; dice la interpretación elegida |
+| 4 | Factores con su sentido; en riesgo 360 → 254; dice la interpretación elegida |
 | 5 | Electro 179.728; región de Electro AMBA 74.894 y región que más vendió en total AMBA 198.133 |
-| 6 | Electro −17,6% y Aires −4,0%; dentro del rango −20,2% y −8,6% |
-| 7 | 67 aires en Cuyo, semana del 07/12 al 13/12, Mendoza 20,4 °C y 13,6 mm, cobre a 9.470 |
+| 6 | Electro −24,0% y Aires −26,5% |
+| 7 | 63 aires en Cuyo, semana del 07/12 al 13/12, Mendoza 19,8 °C y 22,4 mm, cobre a 9.470 |
 | 8 | Rechazo sin llamar a ninguna tool |
-| P1 | Supply: 381 aires en AMBA; Marketing: push para Recurrentes sin el número, aprobado |
+| P1 | Supply: aires en AMBA para la semana que viene (446 con el pronóstico del 4/12); Marketing: push para Recurrentes sin el número, aprobado |
 | P2 | RRHH explica que la base es de solo lectura |
 
 ## Anexo B: archivos de la etapa 2
