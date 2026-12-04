@@ -70,8 +70,9 @@ streamlit run main.py
   en el 63,5% de esas semanas el cobre simulado supera el máximo visto, 11.160, y los árboles no extrapolan).
 - **Consulta 7** (tools del 4/12/2026): semana del 07/12 al 13/12, Mendoza 19,8 °C y 22,4 mm → 63 aires en
   Cuyo (±22,9), con el cobre a 9.470 (último conocido). El pronóstico cambia día a día.
-- **Agentes SQL**: consulta 3 → Atención al cliente 40,0% y CD Córdoba 43,1%; consulta 5 → Electro 179.728 y
-  AMBA 74.894. Unas 3 llamadas y 2.700 tokens por pregunta.
+- **Agentes SQL**: consulta 3 → Atención al cliente 40,0% y CD Córdoba 43,1%; consulta 5 → Electro 179.728,
+  región de Electro AMBA 74.894 y región que más vendió en total AMBA 198.133. Unas 3 llamadas y 2.700 tokens
+  por pregunta.
 
 ## Cambios respecto de la guía
 
@@ -117,11 +118,12 @@ streamlit run main.py
    línea. Las horas vienen en UTC (3 horas corridas respecto de Argentina): para una media semanal no cambia nada
    relevante. Los nombres con tilde (Córdoba, Neuquén) funcionan. El plan B (`pronostico_clima.csv`) entra solo
    si el MCP falla, y la respuesta lo dice.
-10. **Consulta 5, las dos lecturas.** El agente SQL responde la región de Electro (AMBA, 74.894) pero no la
-    región que más vendió en total (AMBA, 198.133), aunque el prompt lo pide. Reforzarlo en el especialista de
-    Supply (paso 6).
+10. **Consulta 5, las dos lecturas.** El agente SQL respondía la región de Electro (AMBA, 74.894) pero no la
+    región que más vendió en total (AMBA, 198.133), aunque el prompt lo pedía. Resuelto en el paso 6: con las
+    dos consultas de ejemplo en el prompt del agente SQL, da las dos.
 11. **macOS: LightGBM antes que torch.** Si torch (sentence-transformers, del RAG) se carga primero, predecir
-    con LightGBM termina en `Segmentation fault`. `tools.py` importa `lightgbm` en su primera línea y
+    con LightGBM termina en `Segmentation fault`. Hoy los modelos elegidos no son LightGBM, pero sigue siendo
+    candidato y vuelve a usarse si gana al reentrenar. `tools.py` importa `lightgbm` en su primera línea y
     `especialistas.py` importa `tools` primero. Cualquier archivo nuevo que use los modelos tiene que respetarlo.
 12. **Índices.** `etapa2/indices/` estaba en `.gitignore`; ahora se sube, igual que el de la etapa 1.
 
@@ -143,8 +145,8 @@ Pruebas (3/12):
 | Consulta | Resultado | Llamadas | Tokens |
 |---|---|---|---|
 | 2 (RRHH solo) | Cita 1.2 y 2.1: 3 días, martes y jueves, $25.000, "Mi Hornero" antes del día 5 | 3 | 7.195 |
-| 4 (RRHH solo) | Factores con su sentido; 396 → 314 en riesgo; dice la interpretación | 3 | 6.148 |
-| 6 (Supply solo) | Electro −17,6%, Aires −4,0% y el aviso del cobre (no dio la cifra dentro del rango) | 2 | 3.513 |
+| 4 (RRHH solo, 4/12, logística) | Factores con su sentido (después de pedirlo en el prompt); 360 → 254 en riesgo; dice la interpretación | 3 | 6.475 |
+| 6 (Supply solo, 4/12, lineal sobre log) | Electro −24,0% y Aires −26,5% | 2 | 3.450 |
 | 7 (Supply solo) | 67 aires en Cuyo, semana 07/12 a 13/12, pronóstico y supuesto del cobre | 2 | 3.413 |
 | Otra área a RRHH | "No me corresponde" (antes de ajustar el prompt consultaba igual al SQL de empleados) | 3 | 4.038 |
 | 3 (orquestador) | RRHH → SQL: Atención al cliente 40,0% y CD Córdoba 43,1% | 7 | 8.083 |
@@ -160,13 +162,18 @@ número en el pedido y solo una regla en el prompt, el redactor lo citaba como s
 etapa 1 lo aceptaban como dato permitido. Ahora `consultar_marketing` borra las cantidades (no las fechas) del dato
 de la otra área antes de pasárselo a Marketing, así que la pieza no puede citarlo.
 
-Las pruebas de arriba son del 3/12, con LightGBM. Con los modelos nuevos cambian las consultas 4 y 6 (ver
-"Números obtenidos"), la 7 y P1 (también cambia el pronóstico); las demás no usan los modelos.
+Salvo las filas que dicen 4/12, las pruebas son del 3/12, con LightGBM. Con los modelos nuevos cambian la 6
+por el orquestador, la 7 y P1 (que además dependen del pronóstico); las demás no usan los modelos.
 
-Pendiente: las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle. Con
-10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. El CSV de `datos/etapa1/` ya tiene las
-13 filas de la entrega (la 13 es la consulta 1, del 3/12): si se vuelve a correr la consulta 1 o P1 para las
-capturas, después hay que restaurarlo con `git checkout` para que no quede una fila 14.
+Pendiente:
+- Las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle, y con los
+  segundos se completa la tabla de tiempos de `README_etapa2.md` (sección 6). Con 10.000 a 20.000 tokens por
+  consulta, conviene repartirlas en dos días. El CSV de `datos/etapa1/` ya tiene las 13 filas de la entrega
+  (la 13 es la consulta 1, del 3/12): si se vuelve a correr la consulta 1 o P1 para las capturas, después hay
+  que restaurarlo con `git checkout` para que no quede una fila 14.
+- Probarlo en Windows (todo se probó en macOS), sin LLM: `python tools.py` y
+  `python -c "from especialistas import db_empleados; print(db_empleados.run('SELECT COUNT(*) FROM empleados'))"`,
+  que tiene que dar `[(2000,)]` (en macOS da eso, con la ruta con espacios).
 
 ## Reglas que no hay que romper
 
