@@ -1,5 +1,5 @@
 """
-ejemplo_mcp.py: el ejemplo de MCP de la Clase 4 (server DeepWiki), pero como script de Python.
+ejemplo_mcp.py: un ejemplo de MCP (server DeepWiki) como script de Python.
 
     python ejemplo_mcp.py
 

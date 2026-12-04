@@ -1,5 +1,5 @@
 """
-probar_especialistas.py: llama a cada especialista directo, sin el orquestador (paso 6 de la guía).
+probar_especialistas.py: llama a cada especialista directo, sin el orquestador (paso 6 de la guía del grupo).
 
     python probar_especialistas.py            # todas (unos 40.000 tokens de Groq)
     python probar_especialistas.py 2 7        # solo las consultas 2 y 7

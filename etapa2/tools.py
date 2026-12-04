@@ -121,9 +121,13 @@ def _modelo_renuncia() -> dict:
 
 @lru_cache(maxsize=1)
 def _empleados() -> pd.DataFrame:
+    """Los empleados con su partición y su probabilidad fuera de muestra. La probabilidad se recalcula acá con la
+    misma función que usa la simulación (la del CSV está redondeada a 4 decimales): así el "antes" de una
+    simulación, el conteo de "en riesgo" y la predicción de un empleado salen siempre del mismo cálculo."""
     df = pd.read_csv(RUTA_DATOS / "etapa2" / "empleados.csv")
-    proba = pd.read_csv(CARPETA_MODELOS / "probabilidades_renuncia.csv")
-    return df.merge(proba, on="id_empleado", validate="one_to_one")
+    particion = pd.read_csv(CARPETA_MODELOS / "probabilidades_renuncia.csv", usecols=["id_empleado", "particion"])
+    df = df.merge(particion, on="id_empleado", validate="one_to_one")
+    return df.assign(probabilidad=_proba_fuera_de_muestra(df))
 
 
 def _preparar_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -137,9 +141,9 @@ def _preparar_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _proba_fuera_de_muestra(df: pd.DataFrame) -> np.ndarray:
-    """Probabilidad de cada empleado con el modelo de la partición que no lo vio al entrenar. Con los datos
-    sin cambios da exactamente la columna 'probabilidad' de probabilidades_renuncia.csv, así el "antes" de una
-    simulación es el mismo conteo de "en riesgo" que informa interpretar_modelo_renuncia."""
+    """Probabilidad de cada empleado con el modelo de la partición que no lo vio al entrenar. Es la que guarda
+    _empleados() y la que usa la simulación para el "después", así el "antes" de una simulación es el mismo
+    conteo de "en riesgo" que informa interpretar_modelo_renuncia."""
     m, X, p = _modelo_renuncia(), _preparar_features(df), np.zeros(len(df))
     for k, modelo in enumerate(m["particiones"]):
         fil = (df["particion"] == k).to_numpy()
@@ -176,6 +180,10 @@ def predecir_renuncia(id_empleado: int) -> str:
     return texto
 
 
+NOMBRE_MODELO = {"lightgbm": "LightGBM", "logistica": "regresión logística", "lineal": "regresión lineal",
+                 "lineal_log": "regresión lineal sobre el logaritmo de las ventas"}
+
+
 @tool
 def interpretar_modelo_renuncia(top_n: int) -> str:
     """Qué variables explican más las renuncias según el modelo y en qué sentido (si al subirlas el riesgo sube
@@ -195,7 +203,7 @@ def interpretar_modelo_renuncia(top_n: int) -> str:
             sentido = f"categórica: renuncia más {alta} ({_pct(tasas[alta])}), menos {baja} ({_pct(tasas[baja])})"
         filas.append(f"- {DESCRIPCION_VARIABLE[c]} (importancia {_num(imp, 3)}): {sentido}")
     en_riesgo = int((df["probabilidad"] >= m["umbral_riesgo"]).sum())
-    texto = (f"Modelo de renuncias (LightGBM): AUC {_num(m['auc_test'], 2)} en test y {_num(m['auc_cv'], 2)} con "
+    texto = (f"Modelo de renuncias ({NOMBRE_MODELO[m.get('tipo', 'lightgbm')]}): AUC {_num(m['auc_test'], 2)} en test y {_num(m['auc_cv'], 2)} con "
              f"validación cruzada de 5 partes. Importancia = cuánto empeora el AUC al mezclar la variable.\n"
              + "\n".join(filas)
              + f"\nEn riesgo hoy (probabilidad ≥ 50%): {en_riesgo} de {len(df)} empleados "
@@ -356,7 +364,7 @@ def interpretar_modelo_ventas(categoria: Optional[Categoria] = None) -> str:
                           f"({_pct(dif.sum() / g['pred'].sum(), signo=True)})")
         filas.append(f"- {cat}: " + " · ".join(partes))
     met = m["metricas"]
-    texto = (f"Modelo de ventas ({m['tipo']}), validado con las últimas 52 semanas: MAE "
+    texto = (f"Modelo de ventas ({NOMBRE_MODELO[m['tipo']]}), validado con las últimas 52 semanas: MAE "
              f"{_num(met[m['tipo']]['mae'], 1)} unidades por semana (línea de base: "
              f"{_num(met['linea_de_base']['mae'], 1)}), R² {_num(met[m['tipo']]['r2'], 2)}.\n"
              + "\n".join(filas) + "\nEl modelo mide asociaciones, no causas."
