@@ -167,7 +167,7 @@ por el orquestador, la 7 y P1 (que además dependen del pronóstico); las demás
 
 Pendiente:
 - Las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle, y con los
-  segundos se completa la tabla de tiempos de `README_etapa2.md` (sección 6). Con 10.000 a 20.000 tokens por
+  segundos se completa la tabla de tiempos de `README_etapa2.md` de la raíz (sección 6). Con 10.000 a 20.000 tokens por
   consulta, conviene repartirlas en dos días. El CSV de `datos/etapa1/` ya tiene las 13 filas de la entrega
   (la 13 es la consulta 1, del 3/12): si se vuelve a correr la consulta 1 o P1 para las capturas, después hay
   que restaurarlo con `git checkout` para que no quede una fila 14.

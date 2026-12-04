@@ -265,6 +265,8 @@ Cada pieza se probó sola por terminal antes de conectarla a un agente, y cada n
 
 ## Anexo B: archivos de la etapa 2
 
+Todos están en la carpeta `etapa2/`.
+
 | Archivo | Qué hace |
 |---|---|
 | `main.py` | App de Streamlit. Solo conoce `responder(pregunta)`. |
