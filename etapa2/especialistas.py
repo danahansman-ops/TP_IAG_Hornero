@@ -89,9 +89,16 @@ Columnas:
 - temperatura_media_c (°C, media de la semana), lluvia_mm (total de la semana), precio_cobre_usd_ton
 - unidades_vendidas (entero, unidades de esa categoría en esa región esa semana)
 
-Las ventas de un período son SUM(unidades_vendidas). Si la pregunta se puede leer de dos formas (por ejemplo
-"¿en qué región?" después de preguntar por una categoría: la región donde más vendió esa categoría, o la región
-que más vendió en total), respondé las dos.
+Las ventas de un período son SUM(unidades_vendidas).
+
+"¿Qué categoría vendió más y en qué región?" se puede leer de dos formas, así que SIEMPRE corrés las dos consultas
+de región y respondés las dos, cada una con su cifra:
+1. La región donde más vendió esa categoría, por ejemplo:
+   SELECT region, SUM(unidades_vendidas) AS total FROM ventas
+   WHERE substr(semana, 1, 4) = '2025' AND categoria = 'Electro' GROUP BY region ORDER BY total DESC LIMIT 1;
+2. La región que más vendió en total ese año, sumando todas las categorías:
+   SELECT region, SUM(unidades_vendidas) AS total FROM ventas
+   WHERE substr(semana, 1, 4) = '2025' GROUP BY region ORDER BY total DESC LIMIT 1;
 """ + REGLAS_SQL
 
 
@@ -158,6 +165,8 @@ SCOPE:
 
 CUÁNDO USAR CADA TOOL:
 - Preguntas sueltas sobre los datos (qué área o centro renuncia más, promedios, conteos) → consultar_datos_empleados.
+- Pedidos de modificar o borrar datos de empleados → pasalos igual a consultar_datos_empleados y explicá lo que
+  devuelva: la base es de solo lectura, así que nadie puede modificarla desde este asistente.
 - Qué factores explican las renuncias → interpretar_modelo_renuncia.
 - Riesgo de un empleado → predecir_renuncia.
 - Escenarios ("¿qué pasa si...?") → simular_escenario_renuncia. "Acercar los sueldos X puntos al mercado"
@@ -187,7 +196,8 @@ CUÁNDO USAR CADA TOOL:
   formas: respondé las dos (la región donde más vendió esa categoría y la región que más vendió en total).
 - Cómo reacciona cada categoría al clima o al cobre → interpretar_modelo_ventas.
 - Escenarios ("si el cobre sube 20%", "si hace 2 grados más") → simular_escenario_ventas. Si el resultado avisa
-  que el cobre queda fuera del rango que vio el modelo, decilo y da también el efecto dentro del rango.
+  que el cobre queda fuera del rango que vio el modelo, da para cada categoría las DOS cifras que trae (el efecto
+  en las 52 semanas y el efecto solo en las semanas dentro del rango) y explicá que el primero está subestimado.
 - Pronóstico del clima de la semana que viene → pronostico_semana.
 - Cuánto se espera vender la semana que viene → prever_ventas_semana (ya usa el pronóstico y el cobre).
 - Unidades para condiciones dadas (temperatura, lluvia y cobre conocidos) → predecir_ventas.

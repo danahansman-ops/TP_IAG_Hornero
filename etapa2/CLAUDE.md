@@ -17,8 +17,8 @@ clases (igual que en la etapa 1).
 | 3 · Modelo de ventas | Hecho y probado | `entrenar_modelos.py`, `tools.py`, `modelos/` |
 | 4 · Agentes SQL | Hecho y probado | `crear_bases.py`, `especialistas.py`, `bases/` |
 | 5 · MCP de clima | Hecho y probado | `probar_mcp.py`, `tools.py` (`pronostico_semana`, `prever_ventas_semana`) |
-| 6 · Especialistas RRHH y Supply | Hecho; probadas solas las consultas 2, 4, 6 y 7 | `especialistas.py`, `probar_especialistas.py` |
-| 7 · Orquestador y `responder()` | Hecho; probadas por terminal la 8 y P1 | `agentes.py` |
+| 6 · Especialistas RRHH y Supply | Hecho; probados solos con las consultas 2, 4, 6 y 7 | `especialistas.py`, `probar_especialistas.py` |
+| 7 · Orquestador y `responder()` | Hecho; probadas por terminal 3, 5, 6, 8, P1, P2 y RRHH + Supply; la 7 en Streamlit | `agentes.py` |
 | 8 · Las 10 consultas en Streamlit | Pendiente (con capturas) | `main.py` |
 
 ## Cómo correrlo
@@ -134,8 +134,18 @@ Pruebas (3/12):
 | 6 (Supply solo) | Electro −17,6%, Aires −4,0% y el aviso del cobre (no dio la cifra dentro del rango) | 2 | 3.513 |
 | 7 (Supply solo) | 67 aires en Cuyo, semana 07/12 a 13/12, pronóstico y supuesto del cobre | 2 | 3.413 |
 | Otra área a RRHH | "No me corresponde" (antes de ajustar el prompt consultaba igual al SQL de empleados) | 3 | 4.038 |
+| 3 (orquestador) | RRHH → SQL: Atención al cliente 40,0% y CD Córdoba 43,1% | 7 | 8.083 |
+| 5 (orquestador) | Supply → SQL: Electro 179.728; región de Electro AMBA 74.894 y región que más vendió en total AMBA 198.133 (las dos lecturas, después de darle al agente SQL las dos consultas de ejemplo) | 8 | 9.889 |
+| 6 (orquestador) | Electro −17,6% y Aires −4,0% en 52 semanas; dentro del rango −20,2% y −8,6% | 4 | 6.055 |
+| RRHH + Supply | Deriva a las dos áreas; 40,0% y 179.728, en dos bloques | 11 | 13.047 |
+| P2 (orquestador) | Deriva a RRHH, que explica que la base es de solo lectura (antes el orquestador la rechazaba como fuera de alcance) | 3 | 3.711 |
 | 8 (orquestador) | Rechazo sin llamar a ninguna tool | 1 | 791 |
-| P1 (orquestador) | Supply completo (377 aires en AMBA). La pieza citaba el número ("la demanda subió 377"); el revisor la rechazó y no se guardó. Se ajustó cómo le llega el dato; falta volver a probar | 10 | 20.953 |
+| P1 (orquestador) | Supply completo (377 aires en AMBA). La pieza sigue citando el número aunque se le pide que no, y como si fuera stock ("la próxima semana llegan 377 aires"); en la última corrida el revisor la aprobó. Pendiente de decidir (ver abajo) | 9 | 17.099 |
+
+**P1, pendiente de decidir.** Una previsión interna de ventas no debería aparecer en un push a clientes, pero el
+redactor la cita igual: como el número viene en el pedido, los controles de la etapa 1 lo aceptan como dato
+permitido. Opciones: (a) pasarle a Marketing solo el tema, sin el número (lo decide el código); (b) dejar que lo
+use, si el grupo entiende que "el push usa el dato" significa citarlo.
 
 Pendiente: las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle. Con
 10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. Antes de correr la consulta 1, el CSV de
