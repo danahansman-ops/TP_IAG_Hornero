@@ -58,15 +58,15 @@ def consultar_marketing(pedido: str, datos_de_otra_area: str) -> str:
         pedido = (f"{pedido}\nContexto interno de otra área, para elegir el tema de la pieza (no es stock ni una "
                   f"oferta): {tema}.")
     anotar("Orquestador → Marketing", pedido)
-    # ejecutar_marketing() reinicia el contador compartido para medir su propio uso: se guarda lo que se llevaba
-    # contado de esta consulta y se suma de nuevo al terminar.
-    llevado = (contador_uso.llamadas, contador_uso.entrada, contador_uso.salida)
+    # ejecutar_marketing() reinicia el contador compartido para medir su propio uso. Acá no tiene que reiniciarlo:
+    # el orquestador puede correr las tools de un mismo turno en paralelo (create_agent lo hace), y un reinicio a
+    # mitad de camino borraría lo que va contando la otra área. Mientras corre Marketing, reiniciar no hace nada y
+    # sus llamadas se suman al total de la consulta.
+    contador_uso.reiniciar = lambda: None
     try:
         resultado = ejecutar_marketing(pedido)
     finally:
-        contador_uso.llamadas += llevado[0]
-        contador_uso.entrada += llevado[1]
-        contador_uso.salida += llevado[2]
+        del contador_uso.reiniciar  # vuelve el método de la clase
     for paso in resultado["detalle"]:
         anotar(f"Marketing · {paso['titulo']}", paso["contenido"])
     return resultado["respuesta"]

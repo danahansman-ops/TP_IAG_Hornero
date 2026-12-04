@@ -17,8 +17,9 @@ entrenar_modelos.py: entrena y guarda los dos modelos de la etapa 2. Se corre un
 2. Ventas (regresor) → modelos/modelo_ventas.pkl
    - Validación temporal: entrena con las semanas hasta 2025-10 y testea con las últimas 52.
    - Compara tres modelos contra la misma partición: la línea de base (promedio histórico de cada
-     categoría y región), LightGBM y una regresión lineal con interacciones categoría × clima y
-     categoría × cobre. Se queda con el de menor MAE en el test y lo reentrena con todas las semanas.
+     categoría y región), LightGBM y una regresión lineal con un nivel por categoría y región e
+     interacciones categoría × clima y categoría × cobre. Se queda con el de menor MAE en el test y lo
+     reentrena con todas las semanas.
    - Los árboles no extrapolan: más allá del cobre más alto que vieron (11.160 USD) la predicción queda
      plana. La lineal sí extrapola. Por eso se comparan las dos.
 """
@@ -29,13 +30,12 @@ import joblib
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score, roc_auc_score
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, PolynomialFeatures
+from sklearn.preprocessing import FunctionTransformer
 
 CARPETA = Path(__file__).parent
 DATOS = CARPETA / "datos" / "etapa2"
@@ -157,20 +157,25 @@ def regresor_lgbm():
     return lgb.LGBMRegressor(n_estimators=200, random_state=SEMILLA, verbose=-1)
 
 
+def interacciones_categoria(X: pd.DataFrame) -> pd.DataFrame:
+    """Un nivel para cada categoría y región (como la línea de base) y cada categoría multiplicada por
+    temperatura, lluvia y cobre: cada categoría tiene su propia pendiente para el clima y para el cobre."""
+    cat = pd.get_dummies(X["categoria"].astype(pd.CategoricalDtype(sorted(X["categoria"].unique()))),
+                         prefix="cat", dtype=float)
+    reg = pd.get_dummies(X["region"].astype(pd.CategoricalDtype(sorted(X["region"].unique()))),
+                         prefix="reg", dtype=float)
+    num = X[NUMERICAS_VENTAS].astype(float)
+    niveles = {f"{c}×{r}": cat[c] * reg[r] for c in cat.columns for r in reg.columns}
+    pendientes = {f"{c}×{n}": cat[c] * num[n] for c in cat.columns for n in NUMERICAS_VENTAS}
+    return pd.DataFrame({**niveles, **pendientes}, index=X.index)
+
+
 def regresor_lineal():
-    """Lineal con interacciones: one-hot de categoría y región, y cada categoría multiplicada por
-    temperatura, lluvia y cobre (cada categoría tiene su propia pendiente). Las variables numéricas se
-    centran para que los coeficientes se lean como 'por cada grado más'."""
-    # categoría (one-hot) × numéricas: PolynomialFeatures de grado 2 sobre [one-hot categoría + numéricas]
-    # y después se filtran solo los productos categoría × numérica en el modelo.
+    """Lineal con interacciones categoría × región (nivel) y categoría × temperatura, lluvia y cobre
+    (pendientes); ver interacciones_categoria. Sin término independiente: lo dan los niveles."""
     return Pipeline([
-        ("prep", ColumnTransformer([
-            ("cat", OneHotEncoder(drop=None, sparse_output=False, handle_unknown="ignore"), ["categoria"]),
-            ("num", "passthrough", NUMERICAS_VENTAS),
-            ("reg", OneHotEncoder(drop="first", sparse_output=False, handle_unknown="ignore"), ["region"]),
-        ])),
-        ("inter", PolynomialFeatures(degree=2, interaction_only=True, include_bias=False)),
-        ("lin", LinearRegression()),
+        ("inter", FunctionTransformer(interacciones_categoria)),
+        ("lin", LinearRegression(fit_intercept=False)),
     ])
 
 
