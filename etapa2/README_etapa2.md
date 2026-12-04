@@ -234,6 +234,11 @@ No lo implementamos.
 - **macOS:** si torch (del RAG) se carga antes que LightGBM, predecir termina en `Segmentation fault`. `tools.py` importa `lightgbm` en su primera línea.
 - **Un solo usuario a la vez:** el contador de uso y el registro del detalle son uno por proceso.
 
+## Pendiente
+
+- **Las 10 consultas en Streamlit**, una vez cada una, con captura de la respuesta y del detalle. Con los segundos de cada una se completa la tabla de la sección 6. Así quedan probadas por el orquestador, con los modelos nuevos, la consulta 6, la 7 y P1 (las pruebas por terminal de esas tres son con LightGBM, salvo la 6 por el especialista solo). Si se corre la consulta 1 o P1, después hay que restaurar `datos/etapa1/contenidos_aprobados.csv` con `git checkout` para que quede con 13 filas.
+- **Probarlo en Windows** (todo se probó en macOS), sin LLM: `python tools.py`, y `python -c "from especialistas import db_empleados; print(db_empleados.run('SELECT COUNT(*) FROM empleados'))"`, que tiene que dar `[(2000,)]`.
+
 ## Anexo A: pruebas de la etapa 2
 
 Cada pieza se probó sola por terminal antes de conectarla a un agente, y cada número se comparó con un cálculo directo en pandas:
