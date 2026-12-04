@@ -151,8 +151,9 @@ etapa 1 lo aceptaban como dato permitido. Ahora `consultar_marketing` borra las 
 de la otra área antes de pasárselo a Marketing, así que la pieza no puede citarlo.
 
 Pendiente: las 10 consultas en Streamlit, una vez cada una, con captura de la respuesta y del detalle. Con
-10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. Antes de correr la consulta 1, el CSV de
-`datos/etapa1/` tiene que tener 12 filas (las pruebas de P1 se restauraron con `git checkout`).
+10.000 a 20.000 tokens por consulta, conviene repartirlas en dos días. El CSV de `datos/etapa1/` ya tiene las
+13 filas de la entrega (la 13 es la consulta 1, del 3/12): si se vuelve a correr la consulta 1 o P1 para las
+capturas, después hay que restaurarlo con `git checkout` para que no quede una fila 14.
 
 ## Reglas que no hay que romper
 
