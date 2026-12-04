@@ -8,6 +8,11 @@ A diferencia de la etapa 1, que es un pipeline secuencial, la etapa 2 es **jerá
 
 ### 1.1 Diagrama de agentes de la etapa 2
 
+<img src="etapa2/diagrama_agentes_etapa2.png" alt="Diagrama de agentes de la etapa 2: orquestador, Marketing, especialistas de RRHH y Supply con sus agentes SQL, y armar_respuesta" width="700">
+
+<details>
+<summary>Código Mermaid del diagrama</summary>
+
 ```mermaid
 flowchart TD
     U(["Pregunta del usuario"]) --> O[Orquestador]
@@ -28,11 +33,18 @@ flowchart TD
     class U,F,FIN borde;
 ```
 
+</details>
+
 **Por qué lo separamos así.** Cada área de Hornero tiene sus propios datos y sus propias preguntas, y no tiene por qué ver los datos de las otras. El orquestador no tiene datos: solo decide a quién derivar, así no puede inventar números. Cada especialista tiene solo las tools de su área (mínimo privilegio), y los agentes SQL van **adentro** de cada especialista, cada uno con su propia base en solo lectura: RRHH nunca ve ventas y Supply nunca ve empleados.
 
 ### 1.2 Diagrama completo de la etapa 2
 
 Los mismos agentes, con sus tools y los datos que usa cada una:
+
+<img src="etapa2/diagrama_completo_etapa2.png" alt="Diagrama completo de la etapa 2: cada agente con sus tools, modelos, bases y el server MCP de clima" width="760">
+
+<details>
+<summary>Código Mermaid del diagrama</summary>
 
 ```mermaid
 flowchart LR
@@ -86,6 +98,8 @@ flowchart LR
     class T1,T2,T3,T4 tool;
     class GM,CSV,PDF,MR,DBE,MV,MCP,PC,DBV datos;
 ```
+
+</details>
 
 **Cada paso del flujo**
 
@@ -274,6 +288,7 @@ Todos están en la carpeta `etapa2/`.
 | `especialistas.py` | Los especialistas de RRHH y Supply, los dos agentes SQL y sus prompts. |
 | `tools.py` | Las tools de RRHH y Supply: RAG del manual, modelos de renuncias y ventas, y pronóstico por MCP. Registra cada paso para el detalle. |
 | `marketing.py`, `tools_marketing.py`, `rag.py` | Marketing de la etapa 1 (`agentes.py` y `tools.py` renombrados) y el RAG compartido. |
+| `diagrama_agentes_etapa2.png`, `diagrama_completo_etapa2.png` | Las imágenes del punto 1. |
 | `entrenar_modelos.py` | Entrena y valida los dos modelos y los guarda en `modelos/`. |
 | `crear_bases.py` | Crea `bases/empleados.db` y `bases/ventas.db` desde los CSV. |
 | `probar_mcp.py`, `probar_especialistas.py` | Pruebas por terminal del server MCP y de los especialistas solos. |
